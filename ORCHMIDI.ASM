@@ -71,11 +71,18 @@ next_ok:
         JP NC,bad_score
         LD (unit),A
         INC HL
-        LD A,(HL)              ; original tempo / 2
+        LD A,(HL)              ; original tempo / 2 (table index)
         OR A
         JP Z,bad_score
         CP 128
         JP NC,bad_score
+        PUSH HL
+        LD L,A
+        LD H,5Bh
+        LD A,(HL)              ; native tempo table adjusted for CPU/voices
+        POP HL
+        OR A
+        JP Z,bad_score
         LD (tempo),A
         INC HL
         LD E,(HL)              ; pointer to note list (may be a repeat)
@@ -121,7 +128,9 @@ read_pitch:
         JR NC,skip_pitch
         SRL A
         JR C,skip_pitch        ; table indices must be even byte offsets
-        ADD A,23               ; index 37 = MIDI 60 = middle C
+        ADD A,11               ; index 49 = MIDI 60; inferred from DAC frequencies
+        CP 21                  ; EMT-10 documented sounding range 21..108
+        JR C,skip_pitch        ; omit out-of-range very low pitches
         PUSH HL
         PUSH BC
         LD HL,new_notes
