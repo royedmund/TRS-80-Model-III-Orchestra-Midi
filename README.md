@@ -6,6 +6,22 @@ Experimental MIDI playback retrofit for the original Orchestra-90 music editor a
 
 Development prototype; not yet verified on physical hardware or through a complete native READ/SCORE/PLAY session. The supplied original executable is not distributed. Build from a locally supplied matching ORCH90/CMD. Do not overwrite your original program. The first backend uses raw MIDI at 9600 baud, not the timed-buffer protocol.
 
+## Source and local build
+
+- [ORCHMIDI.ASM](ORCHMIDI.ASM) — commented replacement Z80 engine
+- [build.py](build.py) — local patch builder, Python 3, no extra packages
+- [Reverse-engineering notes and validation](REVERSE-ENGINEERING.md)
+
+Copy your exact matching original orch90.cmd alongside the two source files, then run:
+
+```sh
+python build.py orch90.cmd ORCHMIDI.CMD
+```
+
+The generated 6860-byte CMD is experimental and intended for local testing. Start with a backup LDOS disk image, transfer the CMD as binary, and invoke ORCHMIDI. Use the native score interface. Do not distribute the patched proprietary executable without permission.
+
+Seven synthetic instruction-level tests passed (three record widths, linked parts and filtering, BREAK cleanup, UART timeout, malformed link). Native READ/SCORE/PLAY and physical hardware remain unverified.
+
 ## Hardware
 
 ```text
