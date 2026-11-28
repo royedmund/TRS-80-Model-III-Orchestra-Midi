@@ -60,3 +60,11 @@ Original Orchestra software: Jon Bokelman and Software Affair, Ltd.; later Tandy
 - User-supplied Orchestra-90 CC manual (1983): useful for historical language context but not a definitive Model III binary specification.
 
 Focus: TRS-80 Model III only. Model I and Roland SC-55 support are not part of this initial milestone.
+
+## Shared MIDI transport — MIDICLOCK v0.2 (experimental)
+
+The central [TRS-80 MIDI transport](https://github.com/royedmund/TRS-80-Model-III-Simple-Midi-Out/tree/main/transport) now defines an output-only, length-prefixed RS-232 protocol with tempo records and Nano-generated 24 PPQN MIDI Clock. See the [protocol specification](https://github.com/royedmund/TRS-80-Model-III-Simple-Midi-Out/blob/main/transport/PROTOCOL.md) and [Nano firmware](https://github.com/royedmund/TRS-80-Model-III-Simple-Midi-Out/blob/main/transport/firmware/MIDICLOCK/MIDICLOCK.ino). Existing D10 RX / D1 MIDI TX wiring remains unchanged. The new firmware supports the existing raw note streams and fast FD/F9 buffered transport as compatibility modes; those modes do **not** generate MIDI Clock. This is software-tested, not physically validated.
+
+ORCHMIDI currently sends raw channel-1 MIDI using its original score timing. It does not yet send F6/F1/F2/F3 records or generate MIDI Clock. Converting the native score tempo and duration engine to scheduled frames requires validation against original READ/SCORE/PLAY and the existing startup fix.
+
+For now, use the existing executable and its documented matching firmware for the known baseline; optionally test raw/legacy compatibility with MIDICLOCK v0.2. Do not send new framed records to old firmware. The Yamaha EMT-10 ignores MIDI Clock itself. The shared transport's clock-enabled MIDISD and EMTPLAY builds are available in the central repository. No executable or game code is changed by this documentation update.
