@@ -4,7 +4,7 @@
 ; Uses RAM 5400h-58FEh, formerly five waveform pages. 58FFh is config.
 ; Native compiler finalization patched to skip waveform generation.
 ; Native PLAY entry at 6B10h patched to JP midi_play; editor remains intact.
-; Raw 9600 8N1 to MAX3232 / Nano, channel 1, front-panel voice selection.
+; PICOOTG v0.4 live mode, 19200 8N1, channel 1, front-panel voice selection.
 ; IRQ state deliberately unchanged (native playback runs DI).
 ; All addresses/format inferred from supplied CMD; physical test required.
 
@@ -22,10 +22,12 @@ clear_lists:
         INC HL
         DJNZ clear_lists
         OUT (0E8h),A           ; stock Model III UART initialization
-        LD A,0EEh              ; 9600 baud both ways
+        LD A,0FFh              ; 19200 baud both ways
         OUT (0E9h),A
-        LD A,06Fh              ; 8N1, RTS/DTR etc as tested in MIDISD
+        LD A,06Fh              ; 8N1, shared Pico interface
         OUT (0EAh),A
+        LD A,58h               ; open shared live MIDI session
+        CALL tx
         LD A,(67B1h)           ; compiler's runtime record stride: 4,5,6
         CP 4
         JP C,bad_score
@@ -318,6 +320,8 @@ cleanup_loop:
         LD A,64
         CALL tx
         XOR A
+        CALL tx
+        LD A,0F4h              ; close shared live session
         CALL tx
         RET
 finished:

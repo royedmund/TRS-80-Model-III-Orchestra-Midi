@@ -4,7 +4,7 @@ Experimental MIDI playback retrofit for the original Orchestra-90 music editor a
 
 ## Status
 
-Development prototype; not yet verified on physical hardware or through a complete native READ/SCORE/PLAY session. The supplied original executable is not distributed. Build from a locally supplied matching ORCH90/CMD. Do not overwrite your original program. The first backend uses raw MIDI at 9600 baud, not the timed-buffer protocol.
+Development prototype; not yet verified on physical hardware or through a complete native READ/SCORE/PLAY session. The supplied original executable is not distributed. Build from a locally supplied matching ORCH90/CMD. Do not overwrite your original program. The current backend uses the shared Pico 2 v0.4 live transport at 19200 baud. Rebuild locally; previous test results apply to the earlier backend.
 
 ## Source and local build
 
@@ -24,21 +24,7 @@ Seven synthetic instruction-level tests passed (three record widths, linked part
 
 ## Hardware
 
-```text
-Model III RS-232 DB25 pin 2 TXD -> MAX3232 R1IN
-MAX3232 R1OUT -> Arduino Nano D10 (SoftwareSerial RX, 9600 8N1)
-Nano D1 TX (31250 baud) -> MIDI OUT DIN pin 5 via 220 ohms
-Nano +5V -> MIDI OUT DIN pin 4 via 220 ohms
-Model III DB25 pin 7 -> MAX3232 / Nano common ground
-MIDI OUT DIN pin 2 -> transmitter ground
-MIDI OUT -> Yamaha EMT-10 MIDI IN
-```
-
-Use regulated 5 V power for the Nano and MAX3232. Never connect RS-232 directly to MIDI IN. DIN pin numbering is not physical socket order; check the connector datasheet. The direct TX circuit is a prototype; use a compliant buffered MIDI output for production. Disconnect the Yamaha during Nano upload/reset. No return-data line is needed.
-
-Reuse the hardware-tested [Simple MIDI OUT project](https://github.com/royedmund/TRS-80-Model-III-Simple-Midi-Out), including its [schematic](https://github.com/royedmund/TRS-80-Model-III-Simple-Midi-Out/blob/main/hardware/minimal-midi-out.svg) and [transparent bridge](https://github.com/royedmund/TRS-80-Model-III-Simple-Midi-Out/blob/main/firmware/serial_to_midi/serial_to_midi.ino). The v0.3 fast bridge also accepts raw MIDI in its RAW state after reset. No FD/F9 start or F8 tick markers are sent by this prototype.
-
-Model III UART configuration: E8h=00h, E9h=EEh, EAh=6Fh; poll EAh bit 6, send binary byte to EBh. 9600 baud 8N1, about 960 bytes/sec, versus MIDI's 31250 baud.
+Use the [central Pico 2 interface](https://github.com/royedmund/TRS-80-Model-III-Simple-Midi-Out/tree/main/Pico2/OTG) and [live protocol](https://github.com/royedmund/TRS-80-Model-III-Simple-Midi-Out/blob/main/INTERFACE.md). Build the Visual target at 19200 baud. The native score engine sends 58h to open live mode, channel-1 MIDI bytes, then F4h on normal exit or abort. The Pico closes after ten seconds of inactivity if the host fails. Long silent score passages may need a keepalive in a future revision. No independent firmware or circuit is maintained here. New transport requires hardware validation.
 
 ## Yamaha EMT-10 limitations
 
@@ -61,10 +47,3 @@ Original Orchestra software: Jon Bokelman and Software Affair, Ltd.; later Tandy
 
 Focus: TRS-80 Model III only. Model I and Roland SC-55 support are not part of this initial milestone.
 
-## Shared MIDI transport — MIDICLOCK v0.2 (experimental)
-
-The central [TRS-80 MIDI transport](https://github.com/royedmund/TRS-80-Model-III-Simple-Midi-Out/tree/main/transport) now defines an output-only, length-prefixed RS-232 protocol with tempo records and Nano-generated 24 PPQN MIDI Clock. See the [protocol specification](https://github.com/royedmund/TRS-80-Model-III-Simple-Midi-Out/blob/main/transport/PROTOCOL.md) and [Nano firmware](https://github.com/royedmund/TRS-80-Model-III-Simple-Midi-Out/blob/main/transport/firmware/MIDICLOCK/MIDICLOCK.ino). Existing D10 RX / D1 MIDI TX wiring remains unchanged. The new firmware supports the existing raw note streams and fast FD/F9 buffered transport as compatibility modes; those modes do **not** generate MIDI Clock. This is software-tested, not physically validated.
-
-ORCHMIDI currently sends raw channel-1 MIDI using its original score timing. It does not yet send F6/F1/F2/F3 records or generate MIDI Clock. Converting the native score tempo and duration engine to scheduled frames requires validation against original READ/SCORE/PLAY and the existing startup fix.
-
-For now, use the existing executable and its documented matching firmware for the known baseline; optionally test raw/legacy compatibility with MIDICLOCK v0.2. Do not send new framed records to old firmware. The Yamaha EMT-10 ignores MIDI Clock itself. The shared transport's clock-enabled MIDISD and EMTPLAY builds are available in the central repository. No executable or game code is changed by this documentation update.

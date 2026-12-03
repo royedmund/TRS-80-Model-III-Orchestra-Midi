@@ -85,7 +85,7 @@ def parse_cmd(b):
     return m,loaded,entry
 
 def record(addr,data):
-    return b''.join(bytes([1,(len(data[i:i+256])+2)&255])+ (addr+i).to_bytes(2,'little')+data[i:i+256] for i in range(0,len(data),256))
+    return b''.join(bytes([1,(len(data[i:i+128])+2)&255])+ (addr+i).to_bytes(2,'little')+data[i:i+128] for i in range(0,len(data),128))
 
 def build(original):
     assert hashlib.sha256(original).hexdigest()==ORIGINAL_SHA,'Wrong original CMD version'

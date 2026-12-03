@@ -44,7 +44,7 @@ The new engine merges equal pitches into a single channel-1 note, sends removed 
 - Builder checks exact original SHA, patch signatures, relative branch ranges, and non-overlapping replacement load area.
 - Instruction-level Z80 subset harness, with native part selection and return stubbed and UART/keyboard mocked, passed seven synthetic tests: 3/4/5-voice record strides with exact expected MIDI streams; linked parts, duplicate pitch, rests, percussion and low-note filtering; BREAK note cleanup; UART timeout; self-linked header rejection.
 - Tests do not execute native READ/SCORE, DOS or startup; not cycle-accurate; no actual EMT-10 playback verified. No claim that the four supplied ORC songs are playable yet.
-- Next milestone: full emulator boot and compile known score, inspect actual compiled records, then test hardware with 8-note mode and raw bridge.
+- Next milestone: full emulator boot and compile known score, inspect actual compiled records, then test hardware with 8-note mode and shared Pico 2 live transport.
 
 ## Build
 
