@@ -9,3 +9,5 @@ Diagnostic protocol (idle, 19200 or 9600 8N1):
 - Diagnostic only: no simultaneous playback, Soft Thru, external clock follower, SysEx input or negotiated CRC/batch sequencer protocol yet. Single event polling has limited throughput (at most 192 events/s at 19200 before turnaround); batch reads are a future requirement.
 
 Register definitions checked against [Pico SDK 2.3.0 RP2350 USB header](https://github.com/raspberrypi/pico-sdk/blob/2.3.0/src/rp2350/hardware_regs/include/hardware/regs/usb.h). Verify repeated idle NAKs, alternating IN DATA PID, disconnect, dense input, overflow and legacy OUT on real hardware. No hardware validation claimed.
+
+TRS-80 diagnostic: build `python build_midirx.py`, run MIDIRX/CMD at 19200, and press BREAK to close. Source tests produce a CMD artifact. This utility intentionally displays received data rather than pretending to be a full sequencer.

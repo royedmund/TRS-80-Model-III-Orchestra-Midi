@@ -16,3 +16,6 @@ Build: `python build_workstation.py`; import MIDIWORK.CMD as MIDIWORK/CMD into L
 
 ## Next development increment
 Native monitor diagnostic: [alpha.3](Pico2/OTG/INPUT.md). MIDIWORK v0.1 remains unchanged. Next: direct matrix key press/release events, nonblocking serial input and native score scheduling. See [Z80 optimisation policy](Z80-OPTIMISATION.md).
+
+## MIDIRX v0.1 — input monitor diagnostic
+Build `python build_midirx.py` and import MIDIRX.CMD as MIDIRX/CMD in LDOS. With alpha.3 firmware and the ready LED, run MIDIRX, play the external keyboard, check timestamp/CIN/status/data in hex, and press BREAK to close. No musical output or recording in this diagnostic. It reads each nine-byte frame before printing. Slow display and dense input can overflow the FIFO; overflow is reported, not concealed. Hardware testing pending.
