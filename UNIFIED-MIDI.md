@@ -59,3 +59,6 @@ Native USB input monitor diagnostic implemented in source; see [INPUT.md](Pico2/
 
 ### Future MIDI-native and multicore architecture
 See [MIDI-NATIVE.md](MIDI-NATIVE.md) for proposed MIDI 1.0 transport, GM1 compatibility rules, private SysEx codec, release ID gate, and exclusive Core 1 USB ownership. Keep alpha.3 intact until verified.
+
+### Reference instrument roles
+Use the original Roland Sound Canvas SC-55 as the primary acceptance target for all output modes. Use Roland GAIA SH-01 as MIDI input keyboard only for core workstation requirements. GM1 is the baseline; GAIA synthesis, GM2 and proprietary GS extensions are not dependencies. See [hardware acceptance criteria](MIDI-NATIVE.md#reference-hardware-and-acceptance-criteria).

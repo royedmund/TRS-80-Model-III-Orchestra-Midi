@@ -19,3 +19,6 @@ Native monitor diagnostic: [alpha.3](Pico2/OTG/INPUT.md). MIDIWORK v0.1 remains 
 
 ## MIDIRX v0.1 — input monitor diagnostic
 Build `python build_midirx.py` and import MIDIRX.CMD as MIDIRX/CMD in LDOS. With alpha.3 firmware and the ready LED, run MIDIRX, play the external keyboard, check timestamp/CIN/status/data in hex, and press BREAK to close. No musical output or recording in this diagnostic. It reads each nine-byte frame before printing. Slow display and dense input can overflow the FIFO; overflow is reported, not concealed. Hardware testing pending.
+
+## Reference instrument roles
+SC-55 is the primary and required output sound module for playback, games and workstation monitoring. GAIA SH-01 is the reference MIDI input keyboard, not a required synthesizer output target. Connect GAIA MIDI OUT to the interface MIDI IN and interface MIDI OUT to SC-55 MIDI IN. Validate input capture independently; selectable Soft Thru, simultaneous playback and recording remain future work. See [MIDI-native specification](MIDI-NATIVE.md#reference-hardware-and-acceptance-criteria).
