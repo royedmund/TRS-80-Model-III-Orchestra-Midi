@@ -1,6 +1,6 @@
 # TRS-80 Model III Orchestra — General MIDI
 
-Preserve the original Orchestra-90 editor and score compiler while moving sound to the shared Pico 2 General MIDI interface. Model III, 48 KB, LDOS 5.3.x, FreHD. Pico 2 is the sole hardware target; no separate firmware or device-specific sound backend.
+Preserve the original Orchestra-90 editor and score compiler while moving sound to the shared Pico 2 General MIDI interface. Model III, 48 KB, LDOS 5.3.x, FreHD. Pico 2 is the sole hardware target. This repository temporarily hosts universal firmware development; see [development and promotion policy](FIRMWARE-DEVELOPMENT.md).
 
 ## Two playback paths
 
@@ -49,18 +49,20 @@ The default argument template assumes input then output. Confirm against the O2M
 
 Put SONG.MID on FreHD SD. Run [MIDIPLAY/CMD](https://github.com/royedmund/TRS-80-Model-III-Simple-Midi-Out/tree/main/MIDIPLAY) or [MIDITRAK/CMD](https://github.com/royedmund/TRS-80-Model-III-Simple-Midi-Out/tree/main/MIDITRAK), select the file, and use 19200 baud. The shared player automatically initializes GM1 and handles timing, all 16 channels and GM percussion channel 10.
 
-## Shared Pico 2 firmware
+## Universal Pico 2 firmware — Orchestra development
 
-Canonical source: [Simple MIDI OUT](https://github.com/royedmund/TRS-80-Model-III-Simple-Midi-Out), [interface contract](https://github.com/royedmund/TRS-80-Model-III-Simple-Midi-Out/blob/main/INTERFACE.md). Reference revision [07a5c9d](https://github.com/royedmund/TRS-80-Model-III-Simple-Midi-Out/commit/07a5c9d37875567404b611f853f9fd4a046e43b5) includes PICOOTGV v0.4 file/live protocol. No firmware duplicated here.
+The experimental source is now maintained locally in [Pico2/OTG/firmware](Pico2/OTG/firmware), imported from [fb15ea4](https://github.com/royedmund/TRS-80-Model-III-Simple-Midi-Out/commit/fb15ea4dfb36bf2cbfedb22364e41ba6d1c34cd5) (v0.5.0-alpha.1). See [build and wiring](Pico2/OTG/README.md), [interface](INTERFACE.md), [roadmap](UNIFIED-MIDI.md) and [promotion policy](FIRMWARE-DEVELOPMENT.md).
 
 ```powershell
-cd TRS-80-Model-III-Simple-Midi-Out
+cd TRS-80-Model-III-Orchestra-Midi
 git pull --ff-only origin main
 cd Pico2\OTG\firmware
 .\Build-PicoOTG.ps1 -Target Visual -Baud 19200 -Clean
 ```
 
-Flash build-19200/PICOOTGV.uf2. Back up the working v0.2.1 UF2 first; it supports file playback but not native live playback. v0.4 source cross-build and hardware testing remain pending. Use existing MAX3232 and native OTG wiring, wait for solid ready LED. 58h enters live mode, FEh keeps it alive, F4h ends it. Never run simultaneous clients.
+Output: build-19200/PICOOTGV.uf2. Back up the known-working UF2 first. The development firmware still requires cross-build and hardware verification. Use existing MAX3232 and native OTG wiring; wait for solid ready LED. 58h opens live mode, FEh is keepalive, F4h closes. Never run simultaneous legacy clients.
+
+[Simple MIDI OUT](https://github.com/royedmund/TRS-80-Model-III-Simple-Midi-Out) retains the existing file-player clients and established firmware. No promotion or game migration until Orchestra is stable and compatibility testing passes.
 
 ## General MIDI IN — planned
 

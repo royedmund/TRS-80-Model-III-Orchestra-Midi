@@ -1,0 +1,10 @@
+**/build/
+**/build-*/
+**/__pycache__/
+*.uf2
+*.elf
+*.hex
+*.bin
+/ORCHMIDI.CMD
+/ORCHMIDI.lst
+/orch90.cmd
