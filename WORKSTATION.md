@@ -9,3 +9,7 @@ Design references (GPLv3, architectural inspiration only, no source copied):
 - [CPC TRACKER](https://github.com/lambdamikel/BluePillCPC/tree/main/cpc/tracker): track/step editing, velocity, gate, quantization.
 
 Hard requirements: one operational UF2, legacy file upload/visual telemetry and live game commands, no unsolicited UART input, bounded queues, preserve 48 KB Model III/LDOS/FreHD and 8.3 filenames. External sync and Soft Thru only after safe USB IN. No source changes in other repositories before stability gate.
+
+## MIDIWORK v0.1 — first workstation transport utility
+
+Build: `python build_workstation.py`; import MIDIWORK.CMD as MIDIWORK/CMD into LDOS. 19200 baud, use alpha.2 Visual firmware and wait for ready LED. C probes 59h, uploads a short CRC-protected embedded SMF and plays with 51h (120 then 150 BPM, long rest, FA/F8/FC). K opens legacy live mode and auditions a C major octave with A S D F G H J K. Q/BREAK exits; wait for ready LED before running again. This is a monophonic keyboard audition, not recording, held-note polyphony or a full workstation editor. MIDI IN and external clock following are pending. File upload errors require waiting for timeout; no automatic retry in this diagnostic. No physical testing yet.

@@ -10,3 +10,4 @@ jobs:
           python-version: '3.12'
       - run: python -m unittest -v test_orchestra
       - run: node test_native.mjs
+      - run: cp MIDIWORK.CMD /tmp/expected.cmd && python build_workstation.py && cmp MIDIWORK.CMD /tmp/expected.cmd
