@@ -1,0 +1,32 @@
+name: Build experimental Pico 2 universal firmware
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - 'Pico2/OTG/firmware/**'
+      - '.github/workflows/pico-build.yml'
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install ARM toolchain
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y gcc-arm-none-eabi libnewlib-arm-none-eabi libstdc++-arm-none-eabi-newlib cmake ninja-build
+      - name: Get Pico SDK
+        run: git clone --depth 1 --branch 2.3.0 --recurse-submodules --shallow-submodules https://github.com/raspberrypi/pico-sdk.git "$RUNNER_TEMP/pico-sdk"
+      - name: Configure
+        run: cmake -S Pico2/OTG/firmware -B build-pico -G Ninja -DPICO_BOARD=pico2 -DCMAKE_BUILD_TYPE=Release -DSERIAL_BAUD=19200 "-DPICO_SDK_PATH=$RUNNER_TEMP/pico-sdk"
+      - name: Build unified Visual firmware
+        run: |
+          cmake --build build-pico --target PICOOTGV --parallel 2
+          cd build-pico
+          sha256sum PICOOTGV.uf2 > PICOOTGV.sha256
+      - uses: actions/upload-artifact@v4
+        with:
+          name: experimental-PICOOTGV-19200
+          path: |
+            build-pico/PICOOTGV.uf2
+            build-pico/PICOOTGV.sha256
+          if-no-files-found: error
