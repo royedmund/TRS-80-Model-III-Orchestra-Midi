@@ -48,3 +48,11 @@ Legacy file and live modes remain isolated; do not auto-detect inside raw upload
 
 Run offline example: python midi_native_sample.py --bench
 Run tests: python -m unittest -v test_midi_native
+
+## Reference hardware and acceptance criteria
+Primary sound generator: original Roland Sound Canvas SC-55 (not assumed mkII). Secondary: Roland GAIA SH-01 as synthesizer and MIDI keyboard input. Identify actual hardware revision, GM/GS logo and firmware where possible. Early SC-55 revisions may not implement GM System On identically; verify bank-zero patch mapping and percussion by capture/listening, never silently substitute GS reset. SC-55 has 16 parts and 24 partials (not necessarily 24 simultaneous notes); design music/SFX with headroom, test voice stealing and dense chords. CC120, 121 and 123 are recognized in original SC-55 implementation chart; release CC64/66 and explicit note-offs as applicable. SC-55 does not recognize MIDI Clock or transport, so clock output is opt-in for other equipment, not a playback prerequisite. GAIA uses a virtual analog part and 15 PCM parts; GM2 mapping and active synth RX channel may affect playback. Verify GM Parts Switch (firmware 1.04 or later), RX/TX channel, Local Control and echo-loop prevention. Test each device separately first. GM1 remains common denominator; no Roland-specific SysEx, GM2 or GS required by any core application. Optional device-specific extensions isolated and disabled by default. Use GAIA MIDI OUT -> LEKATO MIDI IN for recording; LEKATO MIDI OUT -> SC-55 MIDI IN for monitoring. Do not assume multi-device USB/hub support. No hardware certification claimed.
+
+Device references:
+- https://cdn.roland.com/assets/media/pdf/SC-55_OM.pdf (pp. 84–86)
+- https://www.roland.com/au/support/by_product/gaia_sh-01/
+- https://support.roland.com/hc/en-us/articles/201973589-GAIA-SH-01-How-to-Turn-Off-the-GM-Parts
