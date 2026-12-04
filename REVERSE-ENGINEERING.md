@@ -34,17 +34,17 @@ Patches: at 6453h replace DD E5 DD with C3 24 65; at 6B10h replace CD 46 6A with
 
 Part header is 12 bytes: +0 next header (little-endian word), +2 part identifier, +3..+7 waveform page selections, +8 duration multiplier, +9 tempo index, +10 pointer to note records (word). The pointer can refer back to an existing note list for repeats. Header links must advance, or be zero at the end.
 
-Each record consists of duration (1..254), followed by 3, 4 or 5 pitch bytes depending on the configured stride. FFh at the duration position ends the part. Pitch 38h is rest, smaller values encode non-pitched percussion; even values above 38h are offsets into the oscillator frequency table. MIDI estimate: (pitch - 38h)/2 + 11, derived from phase increments and the Model III DAC loop. Absolute pitch is still to be checked on real hardware. Pitches below MIDI 21 are omitted for the EMT-10.
+Each record consists of duration (1..254), followed by 3, 4 or 5 pitch bytes depending on the configured stride. FFh at the duration position ends the part. Pitch 38h is rest, smaller values encode non-pitched percussion; even values above 38h are offsets into the oscillator frequency table. MIDI estimate: (pitch - 38h)/2 + 11, derived from phase increments and the Model III DAC loop. Absolute pitch is still to be checked on real hardware. Version 0.2 retains the inferred valid pitched range without the former device-specific low-note filter.
 
-The new engine merges equal pitches into a single channel-1 note, sends removed notes before new notes, and holds unchanged notes. The native tempo table at 5B00h scales the header tempo index for the original CPU/voice configuration; new delay is approximate and does not compensate for UART latency or reproduce original keyboard speed overrides. BREAK and numeric 0 attempt cleanup and return through the original abort path.
+Version 0.2 tracks five independent voice slots on GM channels 1–5, sends per-voice note-offs before note-ons, and holds unchanged notes. Default GM program table is editable. FE keepalive is sent every 16 duration units. The native tempo table at 5B00h scales the header tempo index for the original CPU/voice configuration; new delay is approximate and does not compensate for UART latency or reproduce original keyboard speed overrides. BREAK and numeric 0 attempt cleanup and return through the original abort path.
 
-## Local validation
+## Historical local validation (v0.1 only)
 
 - Built CMD: 6860 bytes, SHA-256 `61a5688a38f57cc0a5dc82c2e577937ba97a7d999b58216839445ae4a2016af1`.
 - Builder checks exact original SHA, patch signatures, relative branch ranges, and non-overlapping replacement load area.
 - Instruction-level Z80 subset harness, with native part selection and return stubbed and UART/keyboard mocked, passed seven synthetic tests: 3/4/5-voice record strides with exact expected MIDI streams; linked parts, duplicate pitch, rests, percussion and low-note filtering; BREAK note cleanup; UART timeout; self-linked header rejection.
-- Tests do not execute native READ/SCORE, DOS or startup; not cycle-accurate; no actual EMT-10 playback verified. No claim that the four supplied ORC songs are playable yet.
-- Next milestone: full emulator boot and compile known score, inspect actual compiled records, then test hardware with 8-note mode and shared Pico 2 live transport.
+- Tests do not execute native READ/SCORE, DOS or startup; not cycle-accurate; no actual sound module playback verified. No claim that the four supplied ORC songs are playable yet.
+- Next milestone: full emulator boot and compile known score, inspect actual compiled records, then test hardware with shared Pico 2 live transport. The v0.2 changes require a fresh build and tests; prior binary hash and tests are historical.
 
 ## Build
 

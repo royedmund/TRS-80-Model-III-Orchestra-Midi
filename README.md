@@ -1,49 +1,71 @@
-# TRS-80 Model III Orchestra MIDI
+# TRS-80 Model III Orchestra — General MIDI
 
-Experimental MIDI playback retrofit for the original Orchestra-90 music editor and score compiler on the TRS-80 Model III (48 KB, LDOS target). The goal is to retain the native Orchestra music language and editing experience while replacing its external DAC synthesis with MIDI note output to the Yamaha EMT-10.
+Preserve the original Orchestra-90 editor and score compiler while moving sound to the shared Pico 2 General MIDI interface. Model III, 48 KB, LDOS 5.3.x, FreHD. Pico 2 is the sole hardware target; no separate firmware, Nano or device-specific sound backend.
 
-## Status
+## Two playback paths
 
-Development prototype; not yet verified on physical hardware or through a complete native READ/SCORE/PLAY session. The supplied original executable is not distributed. Build from a locally supplied matching ORCH90/CMD. Do not overwrite your original program. The current backend uses the shared Pico 2 v0.4 live transport at 19200 baud. Rebuild locally; previous test results apply to the earlier backend.
+```mermaid
+flowchart LR
+ A[ORC score] --> B[ORCHMIDI/CMD: native READ SCORE PLAY]
+ A --> C[PC O2M conversion]
+ C --> D[8.3 MID on FreHD SD]
+ D --> E[MIDIPLAY or MIDITRAK]
+ B --> F[RS-232 / MAX3232]
+ E --> F
+ F --> G[Pico 2 USB OTG]
+ G --> H[General MIDI sound module]
+ I[MIDI keyboard] -. future MIDI IN .-> G
+```
 
-## Source and local build
+### Native playback: ORCHMIDI v0.2 (experimental)
 
-- [ORCHMIDI.ASM](ORCHMIDI.ASM) — commented replacement Z80 engine
-- [build.py](build.py) — local patch builder, Python 3, no extra packages
-- [Reverse-engineering notes and validation](REVERSE-ENGINEERING.md)
-
-Copy your exact matching original orch90.cmd alongside the two source files, then run:
+Use your legally obtained exact matching original orch90.cmd, not distributed here.
 
 ```sh
 python build.py orch90.cmd ORCHMIDI.CMD
 ```
 
-The generated 6860-byte CMD is experimental and intended for local testing. Start with a backup LDOS disk image, transfer the CMD as binary, and invoke ORCHMIDI. Use the native score interface. Do not distribute the patched proprietary executable without permission.
+Import ORCHMIDI.CMD into LDOS as ORCHMIDI/CMD. Use native READ, SCORE, PLAY. Original grammar and editing preserved. Set the receiver to GM1 mode before starting; the live transport does not automatically reset it. Five voice slots map independently to GM channels 1–5, preserving unisons. Default program assignments (editable gm_programs table in ORCHMIDI.ASM, zero-based):
 
-Seven synthetic instruction-level tests passed (three record widths, linked parts and filtering, BREAK cleanup, UART timeout, malformed link). Native READ/SCORE/PLAY and physical hardware remain unverified.
+| Voice/channel | GM program (1-based) | Instrument |
+|---|---:|---|
+| 1 | 1 | Acoustic Grand Piano |
+| 2 | 49 | String Ensemble 1 |
+| 3 | 74 | Flute |
+| 4 | 72 | Clarinet |
+| 5 | 33 | Acoustic Bass |
 
-## Hardware
+These are chosen defaults, not a reconstruction of the original waveforms. Native percussion/noise is currently omitted; native timing and pitch calibration remain approximate. Fixed velocity, unchanged pitches held per voice, explicit cleanup and FE keepalive every 16 duration units. BREAK or 0 attempts note cleanup and closes the session.
 
-Use the [central Pico 2 interface](https://github.com/royedmund/TRS-80-Model-III-Simple-Midi-Out/tree/main/Pico2/OTG) and [live protocol](https://github.com/royedmund/TRS-80-Model-III-Simple-Midi-Out/blob/main/INTERFACE.md). Build the Visual target at 19200 baud. The native score engine sends 58h to open live mode, channel-1 MIDI bytes, then F4h on normal exit or abort. The Pico closes after ten seconds of inactivity if the host fails. Long silent score passages may need a keepalive in a future revision. No independent firmware or circuit is maintained here. New transport requires hardware validation.
+### Convert ORC scores to standard MIDI on Windows
 
-## Yamaha EMT-10 limitations
+Use Jon Bokelman's [O2M converter](https://www.trs-80.com/sub-details-orchestra.htm#) (2002), obtained separately. The Python wrapper calls the external converter, validates SMF 0/1 PPQN output (up to 256 KiB, 64 tracks), and writes an 8.3 filename. No third-party program or scores bundled. If O2M requires ASCII input, first export the binary ORC with the original ORCHUTIL/ORCUTL ASCII output mode; renaming a binary file is not conversion.
 
-- 12 preset voices, not General MIDI. One selected timbre on one receive channel in normal mode; no five independently assigned instruments.
-- Eight-note polyphony in normal mode; four-note doubled mode for sustained strings/brass/choir will lose notes on five-part scores.
-- Bass Split is a limited two-timbre keyboard split (2 bass + 6 upper notes), not independent MIDI channels.
-- Use MIDI receive channel 1 or OMNI; disable split, octave shift and doubled mode for initial tests. Choose Piano, Strings, Choir or another preset on the front panel.
-- Original Orchestra waveform registers, stereo routing, percussion/noise and hardware tone shaping cannot be reproduced exactly. Prototype merges simultaneous unison pitches, uses fixed velocity, and omits percussion; original legato is approximated by holding unchanged pitches.
-- Timing is approximate: the original CPU delay is replaced by a calibrated busy loop; serial transmission and event-processing overhead may slow dense scores. No claim of cycle-exact playback.
+```powershell
+python orc2mid.py SONG.ORC E:\SONG.MID --o2m C:\Tools\O2M.exe
+```
 
-## References and credits
+The default argument template assumes input then output. Confirm against the O2M README for your copy; override with repeated --arg values, using {input} and {output} placeholders. Actual O2M executable and sample ORC files were unavailable for end-to-end verification. Converted instrumentation is determined by O2M; inspect or edit programs in a MIDI editor as needed. The wrapper does not reinterpret the Orchestra language itself.
 
-Original Orchestra software: Jon Bokelman and Software Affair, Ltd.; later Tandy/Radio Shack. All original code and compositions remain the property of their respective rights holders. This repository intends to distribute only newly written patch code, build tools and analysis, not the original executable/manual/third-party scores without permission.
+Put SONG.MID on FreHD SD. Run [MIDIPLAY/CMD](https://github.com/royedmund/TRS-80-Model-III-Simple-Midi-Out/tree/main/MIDIPLAY) or [MIDITRAK/CMD](https://github.com/royedmund/TRS-80-Model-III-Simple-Midi-Out/tree/main/MIDITRAK), select the file, and use 19200 baud. The shared player automatically initializes GM1 and handles timing, all 16 channels and GM percussion channel 10.
 
-- [Matthew Reed — Orchestra-80 history](https://www.trs-80.org/orchestra-80.html)
-- [David Keil's Orchestra archive mirror](http://cpmarchives.classiccmp.org/trs80/mirrors/www.discover-net.net/~dmkeil/trs80/trsorch.htm) (availability may vary)
-- [Yamaha EMT-10 user's guide](https://ru.yamaha.com/files/download/other_assets/2/320652/EMT10E.PDF)
-- [Model III Simple MIDI OUT project](https://github.com/royedmund/TRS-80-Model-III-Simple-Midi-Out)
-- User-supplied Orchestra-90 CC manual (1983): useful for historical language context but not a definitive Model III binary specification.
+## Shared Pico 2 firmware
 
-Focus: TRS-80 Model III only. Model I and Roland SC-55 support are not part of this initial milestone.
+Canonical source: [Simple MIDI OUT](https://github.com/royedmund/TRS-80-Model-III-Simple-Midi-Out), [interface contract](https://github.com/royedmund/TRS-80-Model-III-Simple-Midi-Out/blob/main/INTERFACE.md). Reference revision [07a5c9d](https://github.com/royedmund/TRS-80-Model-III-Simple-Midi-Out/commit/07a5c9d37875567404b611f853f9fd4a046e43b5) includes PICOOTGV v0.4 file/live protocol. No firmware duplicated here.
 
+```powershell
+cd TRS-80-Model-III-Simple-Midi-Out
+git pull --ff-only origin main
+cd Pico2\OTG\firmware
+.\Build-PicoOTG.ps1 -Target Visual -Baud 19200 -Clean
+```
+
+Flash build-19200/PICOOTGV.uf2. Back up the working v0.2.1 UF2 first; it supports file playback but not native live playback. v0.4 source cross-build and hardware testing remain pending. Use existing MAX3232 and native OTG wiring, wait for solid ready LED. 58h enters live mode, FEh keeps it alive, F4h ends it. Never run simultaneous clients.
+
+## General MIDI IN — planned
+
+The current shared firmware discovers USB MIDI IN endpoints but does not deliver incoming MIDI events to the TRS-80. Future shared firmware will add bidirectional transport; Orchestra will then need a separate input mode for keyboard monitoring and score entry/recording. No input protocol or compatibility is claimed yet. Do not inject unsolicited bytes into existing upload/status protocol.
+
+## Validation and credits
+
+See [reverse-engineering notes](REVERSE-ENGINEERING.md). Native patch requires exact original executable; full native compiler/session and hardware testing outstanding. New source not yet assembled here. The conversion wrapper requires O2M locally. Original Orchestra by Jon Bokelman and Software Affair, later Tandy/Radio Shack. Original executable, manual and third-party compositions are not redistributed. [Orchestra-90 history](https://www.trs-80.org/orchestra-90.html). Model III only.

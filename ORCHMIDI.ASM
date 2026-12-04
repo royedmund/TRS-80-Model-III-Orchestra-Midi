@@ -1,10 +1,10 @@
-; ORCHMIDI 0.1 - replacement playback backend, TRS-80 Model III
+; ORCHMIDI 0.2 - replacement playback backend, TRS-80 Model III
 ; Copyright 2026 project contributors. Original Orchestra-90 by Jon Bokelman.
 ; Build using build.py with the exact original orch90.cmd (not distributed).
 ; Uses RAM 5400h-58FEh, formerly five waveform pages. 58FFh is config.
 ; Native compiler finalization patched to skip waveform generation.
 ; Native PLAY entry at 6B10h patched to JP midi_play; editor remains intact.
-; PICOOTG v0.4 live mode, 19200 8N1, channel 1, front-panel voice selection.
+; PICOOTG v0.4 live mode, 19200 8N1, GM1 channels 1-5, configurable program table.
 ; IRQ state deliberately unchanged (native playback runs DI).
 ; All addresses/format inferred from supplied CMD; physical test required.
 
@@ -14,6 +14,8 @@ midi_play:
         JP NZ,6A9Dh            ; original missing-part error
         LD HL,(6B16h)          ; selected part header, set by selector
         LD (part_ptr),HL
+        LD A,16
+        LD (heartbeat),A
         XOR A
         LD HL,old_notes
         LD B,10
@@ -28,6 +30,7 @@ clear_lists:
         OUT (0EAh),A
         LD A,58h               ; open shared live MIDI session
         CALL tx
+        CALL programs
         LD A,(67B1h)           ; compiler's runtime record stride: 4,5,6
         CP 4
         JP C,bad_score
@@ -131,18 +134,9 @@ read_pitch:
         SRL A
         JR C,skip_pitch        ; table indices must be even byte offsets
         ADD A,11               ; index 49 = MIDI 60; inferred from DAC frequencies
-        CP 21                  ; EMT-10 documented sounding range 21..108
-        JR C,skip_pitch        ; omit out-of-range very low pitches
-        PUSH HL
-        PUSH BC
-        LD HL,new_notes
-        CALL contains          ; merge duplicate pitches on MIDI ch 1
-        POP BC
-        POP HL
-        JR Z,skip_pitch
-        LD (DE),A
-        INC DE
+        LD (DE),A             ; one pitch per voice slot, preserve unisons
 skip_pitch:
+        INC DE
         DJNZ read_pitch
         LD (event_ptr),HL
         CALL reconcile
@@ -176,56 +170,40 @@ check_span:
         ; DE need not be preserved: callers do not use it after validation.
         RET
 
-; A = target note, HL = list of five slots. Returns Z iff present.
-; Does not alter A or DE. Clobbers B/HL.
-contains:
+; Program changes: channel 1..5, zero-based GM program numbers.
+programs:
+        LD HL,gm_programs
         LD B,5
-contains_loop:
-        CP (HL)
-        RET Z
+program_loop:
+        LD A,0C5h
+        SUB B
+        CALL tx
+        LD A,(HL)
+        CALL tx
         INC HL
-        DJNZ contains_loop
+        DJNZ program_loop
         RET
 
-; First send removed pitches, then newly added pitches. Unchanged notes
-; remain held (legato). Articulations compiled as rests are respected.
+; B counts 5..1, matching channels 1..5. Each voice is independent.
 reconcile:
-        LD HL,old_notes
-        LD B,5
-off_loop:
-        LD A,(HL)
-        INC HL
-        OR A
-        JR Z,off_next
-        PUSH HL
-        PUSH BC
-        LD HL,new_notes
-        CALL contains
-        CALL NZ,note_off
-        POP BC
-        POP HL
-off_next:
-        DJNZ off_loop
-        LD HL,new_notes
-        LD B,5
-on_loop:
-        LD A,(HL)
-        INC HL
-        OR A
-        JR Z,on_next
-        PUSH HL
-        PUSH BC
-        LD HL,old_notes
-        CALL contains
-        CALL NZ,note_on
-        POP BC
-        POP HL
-on_next:
-        DJNZ on_loop
         LD HL,new_notes
         LD DE,old_notes
-        LD BC,5
-        LDIR
+        LD B,5
+voice_loop:
+        LD A,(DE)
+        CP (HL)
+        JR Z,voice_next
+        OR A
+        CALL NZ,note_off
+        LD A,(HL)
+        OR A
+        CALL NZ,note_on
+        LD A,(HL)
+        LD (DE),A
+voice_next:
+        INC HL
+        INC DE
+        DJNZ voice_loop
         RET
 
 ; Original DAC loop ~247/318/389 T-states per sample (3/4/5 voices).
@@ -239,6 +217,14 @@ wait_outer:
         LD E,A
 wait_unit:
         CALL check_break
+        LD A,(heartbeat)
+        DEC A
+        JR NZ,heartbeat_store
+        LD A,0FEh              ; Pico keepalive, not forwarded
+        CALL tx
+        LD A,16
+heartbeat_store:
+        LD (heartbeat),A
         LD A,(tempo)
         LD B,A
 wait_tempo:
@@ -266,18 +252,20 @@ check_break:
 note_on:
         PUSH BC
         LD C,A
-        LD A,90h
+        LD A,95h
+        SUB B                  ; B = 5..1 -> status 90h..94h
         CALL tx
         LD A,C
         CALL tx
-        LD A,80               ; fixed velocity; EMT-10 front-panel timbre
+        LD A,80               ; fixed velocity
         CALL tx
         POP BC
         RET
 note_off:
         PUSH BC
         LD C,A
-        LD A,90h
+        LD A,95h
+        SUB B                  ; B = 5..1 -> status 90h..94h
         CALL tx
         LD A,C
         CALL tx
@@ -304,23 +292,24 @@ poll_tx:
         POP BC
         RET
 
-; Explicit note offs for every tracked pitch, plus sustain release.
-; Clear both old and new lists on abort (covers any incomplete transition).
+; Release both lists (also covers partial transitions) on their channels.
 cleanup:
         LD HL,old_notes
-        LD B,10
-cleanup_loop:
+        LD B,5
+cleanup_old:
         LD A,(HL)
         OR A
         CALL NZ,note_off
         INC HL
-        DJNZ cleanup_loop
-        LD A,0B0h
-        CALL tx
-        LD A,64
-        CALL tx
-        XOR A
-        CALL tx
+        DJNZ cleanup_old
+        LD HL,new_notes
+        LD B,5
+cleanup_new:
+        LD A,(HL)
+        OR A
+        CALL NZ,note_off
+        INC HL
+        DJNZ cleanup_new
         LD A,0F4h              ; close shared live session
         CALL tx
         RET
@@ -345,5 +334,8 @@ stride:    DB 0
 unit:      DB 0
 tempo:     DB 0
 duration:  DB 0
+heartbeat: DB 16
+; GM1 zero-based: piano, strings, flute, clarinet, acoustic bass.
+gm_programs: DB 0,48,73,71,32
 old_notes: DB 0,0,0,0,0
 new_notes: DB 0,0,0,0,0
