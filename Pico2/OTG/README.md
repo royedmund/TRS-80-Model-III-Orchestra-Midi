@@ -18,7 +18,7 @@ PICOOTGTEST and PICOOTG share the register-based USB host driver derived from Da
 Official Pico SDK 2.3.0 tools and profile required.
 
 ```powershell
-cd D:\Downloads\TRS-80-Model-III-Orchestra-Midi
+cd D:\Downloads\TRS-80-Model-III-Workstation-Midi
 git pull --ff-only origin main
 cd .\Pico2\OTG\firmware
 .\Build-PicoOTG.ps1 -Target Visual -Baud 19200 -Clean
