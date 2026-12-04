@@ -1,6 +1,6 @@
 # PICOOTG — native RP2350 USB MIDI host
 
-Orchestra development home; see [promotion policy](../../FIRMWARE-DEVELOPMENT.md). Current experimental source: [v0.5.0-alpha.1 shared scheduler](SCHEDULER.md). Use Visual as the single operational target for all applications; preserve the known-working UF2. MIDI IN and Clock are not yet implemented.
+Orchestra development home; see [promotion policy](../../FIRMWARE-DEVELOPMENT.md). Current experimental source: [v0.5.0-alpha.1 shared scheduler](SCHEDULER.md). Use Visual as the single operational target for all applications; preserve the known-working UF2. Alpha.2 adds [opt-in SMF clock](CLOCK.md); MIDI IN remains pending.
 
 PICOOTGTEST and PICOOTG share the register-based USB host driver derived from Dave Robins' MIT-licensed [usbmsc](https://github.com/evaderkrub/usbmsc/tree/13ad9c4671186c3cc94f2ac5fa1ae935324d3607). See [license](firmware/LICENSE-usbmsc).
 
@@ -89,7 +89,7 @@ Monitor UART0 through the existing 3.3 V FT232 connection:
 python -m serial.tools.miniterm COM12 115200 --raw
 ```
 
-Replace COM12 if necessary. Expected banner: `PICOOTGV v0.5.0-alpha.1 unified scheduler baud=19200`. Wait for USB enumeration and a solid ready LED.
+Replace COM12 if necessary. Expected banner: `PICOOTGV v0.5.0-alpha.2 scheduler/clock baud=19200`. Wait for USB enumeration and a solid ready LED.
 
 Copy [MIDITRAK.CMD](https://github.com/royedmund/TRS-80-Model-III-Simple-Midi-Out/blob/main/MIDITRAK/MIDITRAK.CMD) to FreHD SD and run:
 

@@ -27,7 +27,7 @@ One active host session at a time; USB MIDI IN and OUT can run concurrently with
 
 Orchestra first: development, native score playback, MIDI IN/OUT and stability gate here, followed by file-player and game compatibility testing before promotion.
 
-Stage 1 first implementation: [v0.5.0-alpha.1 scheduler checkpoint](Pico2/OTG/SCHEDULER.md). Nonblocking software pacing, live FIFO and instrumentation implemented; cross-build and physical benchmarking pending. Stages 2–6 remain planned.
+Stage 1 first implementation: [v0.5.0-alpha.1 scheduler checkpoint](Pico2/OTG/SCHEDULER.md). Nonblocking software pacing, live FIFO and instrumentation implemented; cross-build and physical benchmarking pending. Stage 2 partial implementation: [alpha.2 optional SMF clock](Pico2/OTG/CLOCK.md). External clock, native score scheduling and stages 3–6 remain pending.
 
 ## Proposed v0.5+ development phases (not released)
 

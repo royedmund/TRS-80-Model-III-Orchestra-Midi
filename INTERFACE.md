@@ -2,12 +2,14 @@
 
 Development copy: Orchestra repository. See [promotion policy](FIRMWARE-DEVELOPMENT.md). Existing clients remain in Simple MIDI OUT until promotion.
 
-[Unified MIDI coprocessor development specification](UNIFIED-MIDI.md): one operational Pico 2 firmware for file playback, games and bidirectional Orchestra. See the [scheduler checkpoint](Pico2/OTG/SCHEDULER.md) for v0.5.0-alpha.1. Legacy wire protocol is unchanged; MIDI Clock and MIDI IN remain pending.
+[Unified MIDI coprocessor development specification](UNIFIED-MIDI.md): one operational Pico 2 firmware for file playback, games and bidirectional Orchestra. See the [scheduler checkpoint](Pico2/OTG/SCHEDULER.md) for v0.5.0-alpha.1. Legacy wire protocol is unchanged; alpha.2 adds opt-in SMF clock, MIDI IN remains pending.
 
 The only supported hardware for project development is the [Pico 2 native USB OTG interface](Pico2/OTG/README.md): Model III RS-232, bidirectional MAX3232 at 3.3 V, Pico UART1 GP4/GP5, USB MIDI 1.0 adapter, sound module. Default 19200 8N1 (9600 build also available). Use a matching firmware baud. Preserve the hardware-tested UF2.
 
 ## File playback
 MIDIPLAY and MIDITRAK use the existing SMF upload protocol (A5, length, CRC16, 128-byte blocks, 50 play, 3F status, 18 cancel). No changes to their CMD files. MIDITRAK optionally uses 56/57 telemetry.
+
+New alpha.2 extensions: idle `59h` capability probe returns `59h`; after valid file upload `51h` starts playback with FA/F8/FC instead of ordinary `50h` playback. See [clock contract](Pico2/OTG/CLOCK.md). No new unsolicited UART messages.
 
 ## Live audio (v0.5.0-alpha.1 experimental)
 For games, native score players and other applications:

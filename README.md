@@ -1,6 +1,10 @@
-# TRS-80 Model III Orchestra — General MIDI
+# TRS-80 Z80 MIDI Workstation — Orchestra
 
 Preserve the original Orchestra-90 editor and score compiler while moving sound to the shared Pico 2 General MIDI interface. Model III, 48 KB, LDOS 5.3.x, FreHD. Pico 2 is the sole hardware target. This repository temporarily hosts universal firmware development; see [development and promotion policy](FIRMWARE-DEVELOPMENT.md).
+
+## Workstation direction
+
+Preserve native Orchestra and develop MIDI recording, sequencing, monitoring and editing on Model III. The same Pico firmware must retain standalone SMF playback and real-time game audio. See [workstation roadmap](WORKSTATION.md) and [clock checkpoint](Pico2/OTG/CLOCK.md).
 
 ## Two playback paths
 

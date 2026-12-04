@@ -1,0 +1,7 @@
+# v0.5.0-alpha.2 — optional SMF MIDI Clock master
+
+The Pico emits MIDI Start (FA), Timing Clock (F8 at 24 PPQN), and Stop (FC) using its monotonic timer and the SMF tempo map. A scaled integer tick grid (SMF tick * 24) merges clocks with SMF events, including fractional tick boundaries, tempo changes and long rests. Clock wins at equal ticks. Start follows GM reset/settling, with a 2 ms lead-in. End, cancel and watchdog schedule Stop before controller cleanup if USB remains connected.
+
+Legacy 50h PLAY is unchanged (no clock). New 51h PLAY opts in, with the same status response and upload requirements. Idle 59h returns 59h as a capability probe; older firmware ignores it. No unsolicited RS-232 responses. Raw gaming/Orchestra live sessions unchanged. No FB/F2 seek/resume, external clock follower, or USB MIDI IN yet. Extreme tempo/dense event load can produce late clocks; the existing 1 ms pacing and blocking USB driver are retained, and late clocks are not silently dropped. Clock diagnostics measure Pico dispatch, not DIN arrival. No hardware timing claim.
+
+Build Visual using the existing Windows SDK script. Run host tests with g++ -std=c++17 -Wall -Wextra -Werror test_beat_clock.cpp -o test_beat_clock then execute it. Hardware tests: capture FA, F8, FC; verify 24 intervals per quarter, tempo changes, long rests, cancel and no clock from legacy PLAY. Compare notes and clock timestamps on physical MIDI OUT. Do not promote until Orchestra stability and all client regressions pass.
