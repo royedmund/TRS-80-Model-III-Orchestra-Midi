@@ -1,4 +1,4 @@
-; ORCHMIDI 0.2 - replacement playback backend, TRS-80 Model III
+; ORCHMIDI 0.3 - replacement playback backend, TRS-80 Model III
 ; Copyright 2026 project contributors. Original Orchestra-90 by Jon Bokelman.
 ; Build using build.py with the exact original orch90.cmd (not distributed).
 ; Uses RAM 5400h-58FEh, formerly five waveform pages. 58FFh is config.
@@ -17,31 +17,32 @@ midi_play:
         LD A,16
         LD (heartbeat),A
         XOR A
-        LD HL,old_notes
-        LD B,10
-clear_lists:
+        LD HL,active_notes
+        LD B,5
+clear_notes:
         LD (HL),A
         INC HL
-        DJNZ clear_lists
+        DJNZ clear_notes
         OUT (0E8h),A           ; stock Model III UART initialization
         LD A,0FFh              ; 19200 baud both ways
         OUT (0E9h),A
         LD A,06Fh              ; 8N1, shared Pico interface
         OUT (0EAh),A
-        LD A,58h               ; open shared live MIDI session
-        CALL tx
-        CALL programs
         LD A,(67B1h)           ; compiler's runtime record stride: 4,5,6
         CP 4
-        JP C,bad_score
+        JP C,invalid_score     ; no live session opened yet
         CP 7
-        JP NC,bad_score
-        LD (stride),A
-        SUB 4
+        JP NC,invalid_score
+        DEC A
+        LD (voice_count),A
+        SUB 3
         ADD A,A
         ADD A,A
         ADD A,15              ; 15/19/23 inner iterations = 255/319/383 T
         LD (wait_count+1),A    ; self-modifying immediate, private RAM
+        LD A,58h               ; open shared live MIDI session
+        CALL tx
+        CALL programs
 
 next_part:
         CALL check_break
@@ -54,7 +55,7 @@ next_part:
         LD E,(HL)              ; linked next part
         INC HL
         LD D,(HL)
-        LD (next_ptr),DE
+        LD (part_ptr),DE       ; retain next header for part_done
         LD A,D
         OR E
         JR Z,next_ok
@@ -93,11 +94,10 @@ next_ok:
         LD E,(HL)              ; pointer to note list (may be a repeat)
         INC HL
         LD D,(HL)
-        LD (event_ptr),DE
+        EX DE,HL              ; HL = record cursor, preserved by wait_duration
 
 next_event:
         CALL check_break
-        LD HL,(event_ptr)
         LD DE,0
         CALL check_span
         LD A,(HL)              ; duration FF = end of this note list
@@ -106,45 +106,50 @@ next_event:
         OR A
         JP Z,bad_score
         LD (duration),A
-        LD A,(stride)
-        DEC A
+        LD A,(voice_count)
         LD E,A
         LD D,0
-        CALL check_span        ; validate record, including pitch bytes
-        LD DE,new_notes
-        LD B,5
-        XOR A
-clear_new:
-        LD (DE),A
-        INC DE
-        DJNZ clear_new
-        LD DE,new_notes
-        LD A,(stride)
-        DEC A
-        LD B,A
-        INC HL
+        CALL check_span        ; validate whole record before any MIDI output
+        INC HL                 ; first pitch byte
+        EX DE,HL               ; DE = score cursor, HL = active-note cursor
+        LD HL,active_notes
+        LD A,(voice_count)
+        LD C,A                 ; number of pitches remaining
+        LD B,5                 ; 5..1 maps to GM channels 1..5
 read_pitch:
-        LD A,(HL)
-        INC HL
-        SUB 38h                ; zero = rest, below 38h = percussion
-        JR C,skip_pitch
-        JR Z,skip_pitch
-        CP 144                 ; valid pitch index 1..71
-        JR NC,skip_pitch
-        SRL A
-        JR C,skip_pitch        ; table indices must be even byte offsets
-        ADD A,11               ; index 49 = MIDI 60; inferred from DAC frequencies
-        LD (DE),A             ; one pitch per voice slot, preserve unisons
-skip_pitch:
+        LD A,(DE)
         INC DE
-        DJNZ read_pitch
-        LD (event_ptr),HL
-        CALL reconcile
+        SUB 38h                ; zero = rest, below 38h = percussion
+        JR C,rest_pitch
+        JR Z,rest_pitch
+        CP 144                 ; valid pitch index 1..71
+        JR NC,rest_pitch
+        SRL A
+        JR C,rest_pitch        ; oscillator table indices must be even
+        ADD A,11               ; inferred pitch: index 49 = MIDI 60
+        JR compare_pitch
+rest_pitch:
+        XOR A
+compare_pitch:
+        CP (HL)
+        JR Z,voice_next        ; legato: same pitch stays active
+        PUSH AF                ; save decoded new pitch across note-off
+        LD A,(HL)
+        OR A
+        CALL NZ,note_off
+        POP AF
+        LD (HL),A              ; exactly one tracked note per voice
+        OR A
+        CALL NZ,note_on
+voice_next:
+        INC HL
+        DEC B
+        DEC C
+        JR NZ,read_pitch
+        EX DE,HL               ; restore record cursor for next iteration
         CALL wait_duration
         JP next_event
 part_done:
-        LD HL,(next_ptr)
-        LD (part_ptr),HL
         JP next_part
 
 ; Validate HL .. HL+DE (inclusive). Preserve HL and BC; clobber DE; fail closed.
@@ -167,12 +172,14 @@ check_span:
         EX DE,HL
         POP HL
         JP C,bad_score
-        ; DE need not be preserved: callers do not use it after validation.
+        ; Callers reinitialize DE before using it.
         RET
 
-; Program changes: channel 1..5, zero-based GM program numbers.
+; Program changes: only configured voices, zero-based GM program numbers.
 programs:
         LD HL,gm_programs
+        LD A,(voice_count)
+        LD C,A
         LD B,5
 program_loop:
         LD A,0C5h
@@ -181,29 +188,9 @@ program_loop:
         LD A,(HL)
         CALL tx
         INC HL
-        DJNZ program_loop
-        RET
-
-; B counts 5..1, matching channels 1..5. Each voice is independent.
-reconcile:
-        LD HL,new_notes
-        LD DE,old_notes
-        LD B,5
-voice_loop:
-        LD A,(DE)
-        CP (HL)
-        JR Z,voice_next
-        OR A
-        CALL NZ,note_off
-        LD A,(HL)
-        OR A
-        CALL NZ,note_on
-        LD A,(HL)
-        LD (DE),A
-voice_next:
-        INC HL
-        INC DE
-        DJNZ voice_loop
+        DEC B
+        DEC C
+        JR NZ,program_loop
         RET
 
 ; Original DAC loop ~247/318/389 T-states per sample (3/4/5 voices).
@@ -249,27 +236,22 @@ check_break:
         JP NZ,stopped
         RET
 
+; Shared sender, preserving both counters and both cursors.
 note_on:
         PUSH BC
-        LD C,A
-        LD A,95h
-        SUB B                  ; B = 5..1 -> status 90h..94h
-        CALL tx
-        LD A,C
-        CALL tx
-        LD A,80               ; fixed velocity
-        CALL tx
-        POP BC
-        RET
+        LD C,80
+        JR note_send
 note_off:
         PUSH BC
-        LD C,A
+        LD C,0
+note_send:
+        PUSH AF                ; pitch
         LD A,95h
         SUB B                  ; B = 5..1 -> status 90h..94h
         CALL tx
-        LD A,C
+        POP AF
         CALL tx
-        XOR A                 ; note-on velocity 0 = MIDI note off
+        LD A,C
         CALL tx
         POP BC
         RET
@@ -292,24 +274,16 @@ poll_tx:
         POP BC
         RET
 
-; Release both lists (also covers partial transitions) on their channels.
+; Only active notes need explicit note-offs; Pico adds controller cleanup.
 cleanup:
-        LD HL,old_notes
+        LD HL,active_notes
         LD B,5
-cleanup_old:
+cleanup_loop:
         LD A,(HL)
         OR A
         CALL NZ,note_off
         INC HL
-        DJNZ cleanup_old
-        LD HL,new_notes
-        LD B,5
-cleanup_new:
-        LD A,(HL)
-        OR A
-        CALL NZ,note_off
-        INC HL
-        DJNZ cleanup_new
+        DJNZ cleanup_loop
         LD A,0F4h              ; close shared live session
         CALL tx
         RET
@@ -321,6 +295,7 @@ stopped:
         JP 6AB6h              ; original abort/command path
 bad_score:
         CALL cleanup
+invalid_score:
         LD A,34h              ; native error 4 (invalid part/score)
         JP 6AA2h
 uart_fail:
@@ -328,14 +303,11 @@ uart_fail:
         JP 6AB6h
 
 part_ptr:  DW 0
-next_ptr:  DW 0
-event_ptr: DW 0
-stride:    DB 0
+voice_count: DB 0
 unit:      DB 0
 tempo:     DB 0
 duration:  DB 0
 heartbeat: DB 16
 ; GM1 zero-based: piano, strings, flute, clarinet, acoustic bass.
 gm_programs: DB 0,48,73,71,32
-old_notes: DB 0,0,0,0,0
-new_notes: DB 0,0,0,0,0
+active_notes: DB 0,0,0,0,0

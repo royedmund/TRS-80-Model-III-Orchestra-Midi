@@ -9,3 +9,4 @@ jobs:
         with:
           python-version: '3.12'
       - run: python -m unittest -v test_orchestra
+      - run: node test_native.mjs

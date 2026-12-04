@@ -1,6 +1,6 @@
 # TRS-80 Model III Orchestra — General MIDI
 
-Preserve the original Orchestra-90 editor and score compiler while moving sound to the shared Pico 2 General MIDI interface. Model III, 48 KB, LDOS 5.3.x, FreHD. Pico 2 is the sole hardware target; no separate firmware, Nano or device-specific sound backend.
+Preserve the original Orchestra-90 editor and score compiler while moving sound to the shared Pico 2 General MIDI interface. Model III, 48 KB, LDOS 5.3.x, FreHD. Pico 2 is the sole hardware target; no separate firmware or device-specific sound backend.
 
 ## Two playback paths
 
@@ -17,7 +17,7 @@ flowchart LR
  I[MIDI keyboard] -. future MIDI IN .-> G
 ```
 
-### Native playback: ORCHMIDI v0.2 (experimental)
+### Native playback: ORCHMIDI v0.3 (experimental)
 
 Use your legally obtained exact matching original orch90.cmd, not distributed here.
 
@@ -25,7 +25,7 @@ Use your legally obtained exact matching original orch90.cmd, not distributed he
 python build.py orch90.cmd ORCHMIDI.CMD
 ```
 
-Import ORCHMIDI.CMD into LDOS as ORCHMIDI/CMD. Use native READ, SCORE, PLAY. Original grammar and editing preserved. Set the receiver to GM1 mode before starting; the live transport does not automatically reset it. Five voice slots map independently to GM channels 1–5, preserving unisons. Default program assignments (editable gm_programs table in ORCHMIDI.ASM, zero-based):
+Import ORCHMIDI.CMD into LDOS as ORCHMIDI/CMD. Use native READ, SCORE, PLAY. Original grammar and editing preserved. Set the receiver to GM1 mode before starting; the live transport does not automatically reset it. Three, four or five configured voice slots map independently to GM channels 1–5, preserving unisons. Default program assignments (editable gm_programs table in ORCHMIDI.ASM, zero-based):
 
 | Voice/channel | GM program (1-based) | Instrument |
 |---|---:|---|
@@ -35,7 +35,7 @@ Import ORCHMIDI.CMD into LDOS as ORCHMIDI/CMD. Use native READ, SCORE, PLAY. Ori
 | 4 | 72 | Clarinet |
 | 5 | 33 | Acoustic Bass |
 
-These are chosen defaults, not a reconstruction of the original waveforms. Native percussion/noise is currently omitted; native timing and pitch calibration remain approximate. Fixed velocity, unchanged pitches held per voice, explicit cleanup and FE keepalive every 16 duration units. BREAK or 0 attempts note cleanup and closes the session.
+These are chosen defaults, not a reconstruction of the original waveforms. Native percussion/noise is currently omitted; native timing and pitch calibration remain approximate. Fixed velocity, unchanged pitches held per voice, explicit cleanup and FE keepalive every 16 duration units. The v0.3 engine uses one five-byte active-note table, a shared note sender and a register-held score cursor; only configured channels receive program changes. BREAK or 0 attempts note cleanup and closes the session.
 
 ### Convert ORC scores to standard MIDI on Windows
 
@@ -68,4 +68,4 @@ The current shared firmware discovers USB MIDI IN endpoints but does not deliver
 
 ## Validation and credits
 
-See [reverse-engineering notes](REVERSE-ENGINEERING.md). Native patch requires exact original executable; full native compiler/session and hardware testing outstanding. New source not yet assembled here. The conversion wrapper requires O2M locally. Original Orchestra by Jon Bokelman and Software Affair, later Tandy/Radio Shack. Original executable, manual and third-party compositions are not redistributed. [Orchestra-90 history](https://www.trs-80.org/orchestra-90.html). Model III only.
+See [reverse-engineering notes](REVERSE-ENGINEERING.md). Native patch requires exact original executable; full native compiler/session and hardware testing outstanding. Run `python -m unittest -v test_orchestra` for assembler/SMF checks and `node test_native.mjs` for dependency-free source-level regression tests. 10 synthetic source-level tests passed during review; assembled executable and real hardware playback still require verification. The conversion wrapper requires O2M locally. Original Orchestra by Jon Bokelman and Software Affair, later Tandy/Radio Shack. Original executable, manual and third-party compositions are not redistributed. [Orchestra-90 history](https://www.trs-80.org/orchestra-90.html). Model III only.
