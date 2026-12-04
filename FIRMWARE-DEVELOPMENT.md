@@ -20,3 +20,6 @@ Use PICOOTGV.uf2 (Visual) as the single operational build, 19200 baud by default
 Keep 19200/9600 8N1, existing file upload A5/42/50/3F/18, visual 56/57, raw live 58/F4, private FE keepalive, GM1 behavior and 8.3 names. No unsolicited serial bytes for legacy clients. New modes must negotiate capabilities. Maintain the 256 KiB file arena, low-latency gaming audio and timestamped bidirectional Orchestra support within one firmware; no separate application forks or Nano backend.
 
 See [roadmap](UNIFIED-MIDI.md), [interface](INTERFACE.md), and [scheduler checkpoint](Pico2/OTG/SCHEDULER.md).
+
+## Native USB and downstream optimisation policy
+Use native RP2350 USB host registers only; no TinyUSB or PIO USB dependency. Keep original clients as regression baselines, but optimise MIDIPLAY, MIDITRAK and games after the new engine is stable. Experimental input checkpoint: [INPUT.md](Pico2/OTG/INPUT.md).

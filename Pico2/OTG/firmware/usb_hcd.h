@@ -12,6 +12,7 @@ typedef enum {
     HCD_ERR_TIMEOUT,      // device not responding / software timeout
     HCD_ERR_DATA,         // CRC, bit-stuff, DATA-seq, overflow
     HCD_ERR_DISCONNECT,   // device went away mid-transfer
+    HCD_NO_DATA,          // confirmed bulk IN NAK
 } hcd_result_t;
 
 typedef enum {

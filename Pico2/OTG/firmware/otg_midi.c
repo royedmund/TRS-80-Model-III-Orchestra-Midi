@@ -8,7 +8,8 @@
 
 static uint8_t cfg[1024];
 static midi_config_t midi;
-static uint8_t toggle;
+static uint8_t toggle, in_toggle;
+static bool configured;
 static uint32_t packets, failures;
 static const uint8_t addr=1;
 static void dump(const char *label,const uint8_t *p,unsigned n){
@@ -25,6 +26,7 @@ static bool desc(uint8_t a,uint8_t type,uint8_t index,void *buf,uint16_t *n){
  return control("GET_DESCRIPTOR",a,q,buf,n);
 }
 bool otg_enumerate(void){
+ configured=false;
  uint8_t d[18];uint16_t n=8;
  hcd_set_ep0_mps(8);
  if(!desc(0,1,0,d,&n)||n!=8||d[0]!=18||d[1]!=1)return false;
@@ -47,7 +49,7 @@ bool otg_enumerate(void){
   printf("MIDI interface=%u OUT=%02x mps=%u cables=%u IN=%02x mps=%u cables=%u\n",midi.interface,midi.out_ep,midi.out_mps,midi.out_cables,midi.in_ep,midi.in_mps,midi.in_cables);
   uint8_t sc[]={0,9,midi.config,0,0,0,0,0};
   if(!control("SET_CONFIGURATION",addr,sc,NULL,NULL))return false;
-  toggle=0;return true;
+  toggle=in_toggle=0;configured=true;return true;
  }
  printf("No supported MIDI 1.0 bulk OUT interface\n");return false;
 }
@@ -58,5 +60,14 @@ bool otg_send(uint8_t cin,uint8_t a,uint8_t b,uint8_t c,bool verbose){
  if(r!=HCD_OK||n!=4){++failures;return false;}++packets;return true;
 }
 
+bool otg_has_input(void){return configured&&midi.in_ep&&midi.in_mps&&midi.in_cables;}
+int otg_receive(uint8_t data[64],uint16_t *actual){
+ *actual=0;
+ if(!otg_has_input())return -1;
+ hcd_result_t r=hcd_midi_packet(addr,midi.in_ep,&in_toggle,data,midi.in_mps,actual,2);
+ if(r==HCD_NO_DATA)return 0;
+ if(r!=HCD_OK){++failures;return -1;}
+ return 1;
+}
 uint32_t otg_packets(void){return packets;}
 uint32_t otg_failures(void){return failures;}

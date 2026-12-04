@@ -6,6 +6,9 @@ extern "C" {
 #endif
 bool otg_enumerate(void);
 bool otg_send(uint8_t cin,uint8_t a,uint8_t b,uint8_t c,bool verbose);
+// IN: 1 successful packet, 0 confirmed NAK, -1 fault.
+bool otg_has_input(void);
+int otg_receive(uint8_t data[64], uint16_t *actual);
 uint32_t otg_packets(void);
 uint32_t otg_failures(void);
 #ifdef __cplusplus

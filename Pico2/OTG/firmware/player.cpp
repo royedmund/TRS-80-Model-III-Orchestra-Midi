@@ -11,6 +11,10 @@
 #include "live_midi.hpp"
 #include "scheduler.hpp"
 #include "beat_clock.hpp"
+#include "midi_input.hpp"
+static InputQueue<256> inputQueue;
+static bool monitor=false;
+static uint64_t inputEpoch=0,nextInputPoll=0;
 static LiveMidi liveMidi;
 static PacketQueue<128> liveQueue;
 static MidiPacer pacer;
@@ -78,6 +82,7 @@ static void stop(uint8_t s){
  }
  if(clockStarted)clockStopPending=true;
  clockOut=clockStarted=false;
+ monitor=false;inputQueue.reset();
  reportPending=true;
  live=liveClosing=liveSysexOpen=false;liveMidi.reset();liveQueue.clear();
  playing=have=gmInit=false;gmPart=0;pos=0;upload.reset();status=s;
@@ -203,6 +208,21 @@ static void playback(){
   }have=false;pos=0;}
  }
 }
+static void inputPoll(){
+ if(!monitor||!ready())return;
+ const uint64_t now=time_us_64();
+ if(now<nextInputPoll)return;
+ nextInputPoll=now+2000;
+ uint8_t data[64];uint16_t n=0;
+ const int r=otg_receive(data,&n);
+ if(r<0){fault();return;}
+ if(r>0)inputQueue.ingest(data,n,uint32_t(time_us_64()-inputEpoch));
+}
+static void inputResponse(bool available){
+ uint8_t frame[9]={};
+ if(available)inputQueue.response(frame);else frame[0]=0x15;
+ for(uint8_t v:frame)reply(v);
+}
 static void hostByte(uint8_t b){
  lastRx=time_us_64();++hostBytes;
  if(liveDiscard){if(b==0xf4)liveDiscard=false;return;}
@@ -214,6 +234,12 @@ static void hostByte(uint8_t b){
   })){
    ++liveOverflow;stop(0x15); // overflow is fatal, never silently overwrite notes
   }
+  return;
+ }
+ if(monitor){
+  if(b==0x5b)inputResponse(true);
+  else if(b==0x5c||b==0x18){monitor=false;inputQueue.reset();reply(6);}
+  else reply(0x15);
   return;
  }
  if(!playing&&upload.phase==Upload::Idle&&b==0x58){
@@ -236,6 +262,12 @@ static void hostByte(uint8_t b){
  }
  if(upload.phase==Upload::Idle){
   if(b==0x59){reply(0x59);return;} // explicit capability probe, single reply
+  if(b==0x5a){
+   if(!ready()||cleanup<80||terminateSysex||clockStopPending||!otg_has_input()){reply(0x15);return;}
+   inputQueue.reset();inputEpoch=time_us_64();nextInputPoll=inputEpoch;monitor=true;reply(6);return;
+  }
+  if(b==0x5b){inputResponse(false);return;}
+  if(b==0x5c){reply(6);return;}
   if(b==0x3f){reply(status);return;}
   if(b==0x18){reply(0x12);return;}
   if(b==0xa5){++handshakes;
@@ -260,10 +292,10 @@ int main(){
  stdio_init_all();gpio_init(PICO_DEFAULT_LED_PIN);gpio_set_dir(PICO_DEFAULT_LED_PIN,GPIO_OUT);
  sleep_ms(1000);
  #ifdef MIDI_VISUAL
- printf("PICOOTGV v0.5.0-alpha.2 scheduler/clock baud=%u\n",unsigned(SERIAL_BAUD));
+ printf("PICOOTGV v0.5.0-alpha.3 scheduler/clock/input baud=%u\n",unsigned(SERIAL_BAUD));
  activity.clear();
 #else
- printf("PICOOTG v0.5.0-alpha.2 scheduler/clock baud=%u\n",unsigned(SERIAL_BAUD));
+ printf("PICOOTG v0.5.0-alpha.3 scheduler/clock/input baud=%u\n",unsigned(SERIAL_BAUD));
 #endif
  uart_init(uart1,SERIAL_BAUD);gpio_set_function(4,GPIO_FUNC_UART);gpio_set_function(5,GPIO_FUNC_UART);
  uart_set_format(uart1,8,1,UART_PARITY_NONE);uart_set_hw_flow(uart1,false,false);uart_set_fifo_enabled(uart1,true);
@@ -303,10 +335,12 @@ int main(){
   // Closing an empty live session must also work without a mounted device.
   if(liveClosing&&!liveQueue.front()&&!ready())stop(0x11);
   playback();
+  if(monitor&&time_us_64()-lastRx>10000000){monitor=false;inputQueue.reset();}
+  inputPoll();
   now=time_us_64();
   // UART0 diagnostic output can block. Defer periodic and stop logs until
   // idle, after note cleanup; never print a long status line during music.
-  if(!playing&&!live&&!liveDiscard&&upload.phase==Upload::Idle&&(cleanup==80||!ready())&&
+  if(!playing&&!live&&!liveDiscard&&!monitor&&upload.phase==Upload::Idle&&(cleanup==80||!ready())&&
      (reportPending||now-lastReport>=2000000)){
    if(reportPending){
     const uint64_t p95=timing.p95UpperUs();

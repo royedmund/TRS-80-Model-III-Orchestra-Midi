@@ -72,9 +72,9 @@ Output: build-19200/PICOOTGV.uf2. Back up the known-working UF2 first. The devel
 
 [Simple MIDI OUT](https://github.com/royedmund/TRS-80-Model-III-Simple-Midi-Out) retains the existing file-player clients and established firmware. No promotion or game migration until Orchestra is stable and compatibility testing passes.
 
-## General MIDI IN — planned
+## General MIDI IN — experimental alpha.3
 
-The current shared firmware discovers USB MIDI IN endpoints but does not deliver incoming MIDI events to the TRS-80. Future shared firmware will add bidirectional transport; Orchestra will then need a separate input mode for keyboard monitoring and score entry/recording. No input protocol or compatibility is claimed yet. Do not inject unsolicited bytes into existing upload/status protocol.
+A native RP2350 monitor-only input checkpoint is documented in [INPUT.md](Pico2/OTG/INPUT.md). It requires hardware validation; simultaneous IN/OUT and sequencing remain pending. No TinyUSB. No unsolicited UART bytes.
 
 ## Validation and credits
 

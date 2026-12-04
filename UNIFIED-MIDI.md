@@ -53,3 +53,6 @@ Stage 1 first implementation: [v0.5.0-alpha.1 scheduler checkpoint](Pico2/OTG/SC
 - [Orchestra project](https://github.com/royedmund/TRS-80-Model-III-Orchestra-Midi)
 - [Star Siege](https://github.com/royedmund/TRS-80-Model-III-MIDI-Invaders)
 - [MIDI Association](https://midi.org/)
+
+### Alpha.3 checkpoint
+Native USB input monitor diagnostic implemented in source; see [INPUT.md](Pico2/OTG/INPUT.md). This is not yet simultaneous I/O or the negotiated sequencer. Retain native RP2350 HCD, avoid TinyUSB. Downstream client optimisation is permitted after validation.

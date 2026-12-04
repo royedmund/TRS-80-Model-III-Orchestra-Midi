@@ -196,11 +196,13 @@ static void epx_abort(void) {
 // int_seen: caller must sample (usb_hw->buf_status & INT_EP_BUF_STATUS_BIT)
 // BEFORE calling sie_start_transfer() so the snapshot precedes any completion
 // that could be attributed to the EPX transfer rather than the int EP.
-static hcd_result_t sie_wait_trans_complete(uint32_t timeout_ms, bool int_seen) {
+static hcd_result_t sie_wait_trans_complete(uint32_t timeout_ms, bool int_seen, bool poll_in) {
     absolute_time_t deadline = make_timeout_time_ms(timeout_ms);
     for (;;) {
         hcd_result_t err = sie_check_errors();
         if (err != HCD_OK) return err;
+        if (poll_in && (usb_hw->nak_poll & USB_NAK_POLL_EPX_STOPPED_ON_NAK_BITS))
+            return HCD_NO_DATA;
         if (usb_hw->sie_status & USB_SIE_STATUS_TRANS_COMPLETE_BITS) {
             usb_hw_clear->sie_status = USB_SIE_STATUS_TRANS_COMPLETE_BITS;
             // Int-EP completions also raise TRANS_COMPLETE (regs/usb.h: "An IN
@@ -215,6 +217,8 @@ static hcd_result_t sie_wait_trans_complete(uint32_t timeout_ms, bool int_seen) 
             return HCD_OK;
         }
         if (hcd_port_speed() == HCD_SPEED_NONE) return HCD_ERR_DISCONNECT;
+        if (poll_in && (usb_hw->nak_poll & USB_NAK_POLL_EPX_STOPPED_ON_NAK_BITS))
+            return HCD_NO_DATA;
         if (time_reached(deadline)) return HCD_ERR_TIMEOUT;
     }
 }
@@ -243,9 +247,20 @@ static hcd_result_t epx_single_packet(uint8_t dev_addr, uint8_t ep_num,
     epx_buf_ctrl_write_half(1, 0);
     epx_buf_ctrl_write_half(0, bc);
     bool int_seen = (usb_hw->buf_status & INT_EP_BUF_STATUS_BIT) != 0;
+    const bool poll_in = dir_in && type == USB_TRANSFER_TYPE_BULK;
+    // Mixed RW/WC register: preserve retry delays and clear WC by writing one.
+    const uint32_t delays = usb_hw->nak_poll & (USB_NAK_POLL_DELAY_FS_BITS | USB_NAK_POLL_DELAY_LS_BITS);
+    if (poll_in) {
+        usb_hw->sie_status = USB_SIE_STATUS_NAK_REC_BITS;
+        usb_hw->nak_poll = delays | USB_NAK_POLL_EPX_STOPPED_ON_NAK_BITS | USB_NAK_POLL_STOP_EPX_ON_NAK_BITS;
+    }
     sie_start_transfer(dir_in ? USB_SIE_CTRL_RECEIVE_DATA_BITS
                               : USB_SIE_CTRL_SEND_DATA_BITS);
-    hcd_result_t r = sie_wait_trans_complete(timeout_ms, int_seen);
+    hcd_result_t r = sie_wait_trans_complete(timeout_ms, int_seen, poll_in);
+    if (poll_in) {
+        usb_hw->nak_poll = delays | USB_NAK_POLL_EPX_STOPPED_ON_NAK_BITS;
+        usb_hw->sie_status = USB_SIE_STATUS_NAK_REC_BITS;
+    }
     if (r != HCD_OK) {
         // On timeout the SIE may still be retrying a NAKed transaction and
         // still owns the EPX buffer; cancel before the caller moves on.
@@ -281,7 +296,7 @@ hcd_result_t hcd_control_xfer(uint8_t dev_addr, const uint8_t setup[8],
     usb_hw->dev_addr_ctrl = dev_addr;            // endpoint 0
     bool int_seen = (usb_hw->buf_status & INT_EP_BUF_STATUS_BIT) != 0;
     sie_start_transfer(USB_SIE_CTRL_SEND_SETUP_BITS);
-    hcd_result_t r = sie_wait_trans_complete(100, int_seen);
+    hcd_result_t r = sie_wait_trans_complete(100, int_seen, false);
     if (r != HCD_OK) {
         if (r == HCD_ERR_TIMEOUT) epx_abort();   // SIE may still be retrying
         return r;
