@@ -72,7 +72,7 @@ Build the common operational firmware, including telemetry for [MIDITRAK](https:
 
 ```powershell
 . "$env:USERPROFILE\.pico-sdk\picorc.ps1"
-cd D:\Downloads\TRS-80-Model-III-Orchestra-Midi
+cd D:\Downloads\TRS-80-Model-III-Workstation-Midi
 git pull --ff-only origin main
 cd .\Pico2\OTG\firmware
 .\Build-PicoOTG.ps1 -Target Visual -Baud 19200 -Clean
