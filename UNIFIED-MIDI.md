@@ -56,3 +56,6 @@ Stage 1 first implementation: [v0.5.0-alpha.1 scheduler checkpoint](Pico2/OTG/SC
 
 ### Alpha.3 checkpoint
 Native USB input monitor diagnostic implemented in source; see [INPUT.md](Pico2/OTG/INPUT.md). This is not yet simultaneous I/O or the negotiated sequencer. Retain native RP2350 HCD, avoid TinyUSB. Downstream client optimisation is permitted after validation.
+
+### Future MIDI-native and multicore architecture
+See [MIDI-NATIVE.md](MIDI-NATIVE.md) for proposed MIDI 1.0 transport, GM1 compatibility rules, private SysEx codec, release ID gate, and exclusive Core 1 USB ownership. Keep alpha.3 intact until verified.

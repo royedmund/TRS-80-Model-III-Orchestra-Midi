@@ -81,3 +81,6 @@ A native RP2350 monitor-only input checkpoint is documented in [INPUT.md](Pico2/
 See [reverse-engineering notes](REVERSE-ENGINEERING.md). Native patch requires exact original executable; full native compiler/session and hardware testing outstanding. Run `python -m unittest -v test_orchestra` for assembler/SMF checks and `node test_native.mjs` for dependency-free source-level regression tests. 10 synthetic source-level tests passed during review; assembled executable and real hardware playback still require verification. The conversion wrapper requires O2M locally. Original Orchestra by Jon Bokelman and Software Affair, later Tandy/Radio Shack. Original executable, manual and third-party compositions are not redistributed. [Orchestra-90 history](https://www.trs-80.org/orchestra-90.html). Model III only.
 
 For the experimental input checkpoint, build `python build_midirx.py` and import MIDIRX/CMD. See [MIDIRX instructions](WORKSTATION.md#midirx-v01--input-monitor-diagnostic).
+
+## MIDI-native transport proposal
+See [draft specification](MIDI-NATIVE.md), with offline codec and tests. Alpha.3 firmware remains unchanged. GM1-compatible output; private SysEx ID release gate applies.
