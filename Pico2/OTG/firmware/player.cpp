@@ -31,6 +31,7 @@ static OledRequest oled;
 static bool oledDiscard=false;
 static InputQueue<256> inputQueue;
 static bool monitor=false,duplex=false,duplexThru=false;
+static bool duplexClosePending=false;
 static DuplexTx duplexTx;
 static uint8_t duplexFrame[9];static unsigned duplexReplyPos=9;
 static uint64_t duplexReplyAt=0;
@@ -382,8 +383,21 @@ static void duplexReplyService(){
  duplexReplyAt=time_us_64()+1500;
  if(duplexReplyPos==9)++inReplies;
 }
+static void duplexCloseService(){
+ if(!duplexClosePending)return;
+ // A USB fault marks mounted=false and terminates cleanup; never ACK that as success.
+ if(mounted&&(cleanup<80||terminateSysex||clockStopPending))return;
+ const bool ok=ready()&&cleanup==80&&status==0x11&&!terminateSysex&&!clockStopPending;
+ duplexClosePending=false;
+ reply(ok?6:0x15);
+ printf("DUPLEX CLOSE %s cleanup=%u state=%02x\n",ok?"ACK":"FAIL",cleanup,unsigned(status));
+}
 static bool openDuplex(bool thru){
- if(!ready()||!otg_has_input()||!otg_sound_ready()||cleanup<80||terminateSysex||clockStopPending)return false;
+ if(!ready()||!otg_has_input()||!otg_sound_ready()||cleanup<80||terminateSysex||clockStopPending){
+  printf("DUPLEX OPEN REJECT ready=%u in=%u out=%u cleanup=%u sysex=%u clock=%u state=%02x\n",
+    unsigned(ready()),unsigned(otg_has_input()),unsigned(otg_sound_ready()),cleanup,unsigned(terminateSysex),unsigned(clockStopPending),unsigned(status));
+  return false;
+ }
  resetMetrics();inputQueue.reset();duplexTx.reset();duplexReplyPos=9;
  inPolls=inNaks=inPackets=inBytes=inFaults=inReplies=inReplyBytes=0;
  duplexEcho=duplexRejected=duplexTxCount=0;inputReport=false;inputEnd="duplex";
@@ -392,6 +406,7 @@ static bool openDuplex(bool thru){
 }
 static void hostByte(uint8_t b){
  lastRx=time_us_64();++hostBytes;
+ if(duplexClosePending)return; // host must await terminal close response
  if(duplex){
   if(duplexReplyPos!=9){++duplexRejected;return;} // stop-and-wait, no interleaved replies
   if(duplexTx.active){
@@ -404,7 +419,7 @@ static void hostByte(uint8_t b){
   }
   if(b==0x67){inputQueue.response(duplexFrame);duplexReplyPos=0;duplexReplyAt=time_us_64();}
   else if(b==0x68){duplexTx.start();reply(6);}
-  else if(b==0x69||b==0x18){stop(0x11);reply(6);}
+  else if(b==0x69||b==0x18){duplexClosePending=true;stop(0x11);}
   else reply(0x15);
   return;
  }
@@ -507,10 +522,10 @@ int main(){
  stdio_init_all();gpio_init(PICO_DEFAULT_LED_PIN);gpio_set_dir(PICO_DEFAULT_LED_PIN,GPIO_OUT);
  sleep_ms(1000);
  #ifdef MIDI_VISUAL
- printf("PICOOTGV v0.5.0-alpha.10 scheduler/clock/duplex baud=%u\n",unsigned(SERIAL_BAUD));
+ printf("PICOOTGV v0.5.0-alpha.11 scheduler/clock/duplex-close baud=%u\n",unsigned(SERIAL_BAUD));
  activity.clear();
 #else
- printf("PICOOTG v0.5.0-alpha.10 scheduler/clock/duplex baud=%u\n",unsigned(SERIAL_BAUD));
+ printf("PICOOTG v0.5.0-alpha.11 scheduler/clock/duplex-close baud=%u\n",unsigned(SERIAL_BAUD));
 #endif
  uart_init(uart1,SERIAL_BAUD);gpio_set_function(4,GPIO_FUNC_UART);gpio_set_function(5,GPIO_FUNC_UART);
  uart_set_format(uart1,8,1,UART_PARITY_NONE);uart_set_hw_flow(uart1,false,false);uart_set_fifo_enabled(uart1,true);
@@ -552,6 +567,7 @@ int main(){
   // Closing an empty live session must also work without a mounted device.
   if(liveClosing&&!liveQueue.front()&&!ready())stop(0x11);
   playback();
+  duplexCloseService();
   if(monitor&&time_us_64()-lastRx>10000000){monitor=false;inputEnd="host timeout";inputReport=true;inputQueue.reset();}
   if(duplex&&time_us_64()-lastRx>3000000)stop(0x17);
   inputPoll();
