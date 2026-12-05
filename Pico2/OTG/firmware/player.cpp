@@ -244,7 +244,7 @@ static void finishOled(){
  if(!oled.valid()||!ready()||!otg_is_minilab()||!otg_set_route(op,cable)){
   oled.reset();reply(0x15);return;
  }
- if(op>=5){oled.reset();reply(6);return;}
+ if(op==5||op==6){oled.reset();reply(6);return;}
  uint8_t data[52];unsigned n=oled.sysex(data);oled.reset();
  // Idle-only bounded test. Do not interleave with sound traffic.
  for(unsigned i=0;i<n;i+=3){

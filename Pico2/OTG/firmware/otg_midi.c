@@ -68,7 +68,7 @@ bool otg_set_route(uint8_t op,uint8_t cable){
  if(!otg_is_minilab())return false;
  if(op==5&&cable<midi.out_cables&&cable!=display_cable&&display_cable<midi.out_cables){sound_cable=cable;return true;}
  if(op==6&&cable<midi.in_cables){input_cable=cable;return true;}
- if(op<=4&&cable<midi.out_cables&&cable!=sound_cable){display_cable=cable;return true;}
+ if((op<=4||op==7)&&cable<midi.out_cables&&cable!=sound_cable){display_cable=cable;return true;}
  return false;
 }
 bool otg_send_cable(uint8_t cable,uint8_t cin,uint8_t a,uint8_t b,uint8_t c,bool verbose){

@@ -6,7 +6,7 @@ import time
 # Mido supplies F0 and F7. No vendor code copied.
 PREFIX = bytes.fromhex("00 20 6B 7F 42")
 INIT = PREFIX + bytes.fromhex("02 02 40 6A 21")
-ICONS = {"knob": 3, "fader": 4, "pad": 5}
+ICONS = {"knob": 3, "fader": 4}
 
 def text_bytes(text):
     b = text.encode("ascii")
@@ -19,8 +19,10 @@ def display(line1, line2, kind="text", value=0):
         raise ValueError("Value must be 0..127")
     header = PREFIX + bytes.fromhex("04 02 60")
     if kind != "text":
-        header += bytes([0x1f, ICONS[kind], 2, value, 0, 0])
-    return header + b"\x01" + text_bytes(line1) + b"\x00\x02" + text_bytes(line2)
+        header += bytes([0x1f, ICONS[kind], 1, value, 0, 0])
+    else:
+        header += bytes([0x1f, 2, 1, 0, 0])
+    return header + b"\x01" + text_bytes(line1) + b"\x00\x02" + text_bytes(line2) + b"\x00"
 
 def main():
     p = argparse.ArgumentParser(description=__doc__)
