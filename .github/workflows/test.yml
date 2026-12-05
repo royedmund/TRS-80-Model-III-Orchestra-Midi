@@ -46,7 +46,7 @@ jobs:
           name: experimental-MIDIDUP
           path: MIDIDUP.CMD
           if-no-files-found: error
-      - run: python build_midirec.py
+      - run: cp MIDIREC.CMD /tmp/expected-midirec.cmd && python build_midirec.py && cmp MIDIREC.CMD /tmp/expected-midirec.cmd
       - uses: actions/upload-artifact@v4
         with:
           name: experimental-MIDIREC
