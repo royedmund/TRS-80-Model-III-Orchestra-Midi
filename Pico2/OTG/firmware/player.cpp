@@ -14,6 +14,7 @@
 #include "midi_input.hpp"
 #include "duplex.hpp"
 #include "recorder.hpp"
+#include "score_editor.hpp"
 #include "oled_request.hpp"
 #include "emt_profile.hpp"
 #include <cstring>
@@ -65,6 +66,7 @@ static uint64_t rangeAt=0;
 static uint8_t arena[FileCap];
 static Upload upload(arena);
 static Recorder recorder(arena);
+static ScoreEditor scoreEditor;
 static bool recordClosing=false;
 static Smf smf;
 static SmfTime timeline;
@@ -495,9 +497,19 @@ static void hostByte(uint8_t b){
   else if(b==0x3f)reply(status);
   return;
  }
+ if(upload.phase==Upload::Ready&&b==0x73){
+  const bool ok=scoreEditor.begin(arena,upload.size);upload.reset();reply(ok?6:0x15);return;
+ }
  if(upload.phase==Upload::Idle){
+  if(b==0x72){reply(0x72);return;}
+  if(b==0x74){uint8_t frame[14];scoreEditor.next(frame);inputReply(frame,sizeof frame);return;}
+  if(b==0x75){reply(scoreEditor.rewind()?6:0x15);return;}
+  if(b==0x76||b==0x77){reply(scoreEditor.transpose(b==0x76?1:-1)?6:0x15);return;}
+  if(b==0x78||b==0x79){reply(scoreEditor.program(b==0x78?1:-1)?6:0x15);return;}
+  if(b==0x7a){const bool ok=scoreEditor.active()&&recorder.adopt(scoreEditor.size);if(ok)scoreEditor.discard();reply(ok?6:0x15);return;}
+  if(b==0x7b){scoreEditor.discard();reply(6);return;}
   if(b==0x6f){reply(0x6f);return;}
-  if(b==0x6b){const bool ok=openDuplex(ThruPolicy::GM1);if(ok){recorder.start(inputEpoch);recordClosing=false;printf("RECORD START GM1\n");}reply(ok?6:0x15);return;}
+  if(b==0x6b){const bool ok=openDuplex(ThruPolicy::GM1);if(ok){scoreEditor.discard();recorder.start(inputEpoch);recordClosing=false;printf("RECORD START GM1\n");}reply(ok?6:0x15);return;}
   if(b==0x6d){uint8_t frame[4];recorder.info(frame);inputReply(frame,sizeof frame);return;}
   if(b==0x6e){uint8_t frame[16];recorder.block(frame);inputReply(frame,sizeof frame);return;}
   if(b==0x64){reply(0x64);return;}
@@ -539,7 +551,7 @@ static void hostByte(uint8_t b){
   if(b==0x18){reply(0x12);return;}
   if(b==0xa5){++handshakes;
    if(!ready()||!otg_sound_ready()||cleanup<80||terminateSysex||clockStopPending){reply(0x15);printf("UART1 A5 -> 15 (USB not ready)\n");return;}
-   recorder.invalidate();
+   scoreEditor.discard();recorder.invalidate();
    printf("UART1 A5 -> 06 (upload handshake)\n");
   }
  }
@@ -560,10 +572,10 @@ int main(){
  stdio_init_all();gpio_init(PICO_DEFAULT_LED_PIN);gpio_set_dir(PICO_DEFAULT_LED_PIN,GPIO_OUT);
  sleep_ms(1000);
  #ifdef MIDI_VISUAL
- printf("PICOOTGV v0.5.0-alpha.14 scheduler/clock/gm-record/range baud=%u\n",unsigned(SERIAL_BAUD));
+ printf("PICOOTGV v0.5.0-alpha.15 scheduler/clock/gm-record/range/score baud=%u\n",unsigned(SERIAL_BAUD));
  activity.clear();
 #else
- printf("PICOOTG v0.5.0-alpha.14 scheduler/clock/gm-record/range baud=%u\n",unsigned(SERIAL_BAUD));
+ printf("PICOOTG v0.5.0-alpha.15 scheduler/clock/gm-record/range/score baud=%u\n",unsigned(SERIAL_BAUD));
 #endif
  uart_init(uart1,SERIAL_BAUD);gpio_set_function(4,GPIO_FUNC_UART);gpio_set_function(5,GPIO_FUNC_UART);
  uart_set_format(uart1,8,1,UART_PARITY_NONE);uart_set_hw_flow(uart1,false,false);uart_set_fifo_enabled(uart1,true);

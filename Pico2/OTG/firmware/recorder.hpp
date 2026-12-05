@@ -39,6 +39,13 @@ struct Recorder {
   checksum=0xffff;for(unsigned i=0;i<used;++i)checksum=crc16(checksum,buf[i]);
   active=false;valid=true;read=0;return true;
  }
+ // Adopt a validated MIDI file already in the shared arena for export.
+ bool adopt(unsigned n){
+  if(active||n<14||n>Cap)return false;
+  invalidate();used=n;checksum=0xffff;
+  for(unsigned i=0;i<used;++i)checksum=crc16(checksum,buf[i]);
+  valid=true;return true;
+ }
  void info(uint8_t (&out)[4]){
   unsigned n=valid?used:0;read=0;out[0]=uint8_t(n);out[1]=uint8_t(n>>8);out[2]=uint8_t(checksum>>8);out[3]=uint8_t(checksum);
  }

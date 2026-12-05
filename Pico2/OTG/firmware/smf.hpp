@@ -11,7 +11,7 @@
 struct Smf {
  static constexpr unsigned MaxTracks=64;
  struct Track {const uint8_t *p=nullptr,*end=nullptr;uint64_t tick=0;uint8_t run=0;bool live=false;};
- struct Event {uint64_t tick=0;uint8_t status=0,a=0,b=0,n=0,meta=0;const uint8_t *body=nullptr;uint32_t len=0;};
+ struct Event {uint64_t tick=0;uint8_t status=0,a=0,b=0,n=0,meta=0;const uint8_t *body=nullptr,*data=nullptr;uint32_t len=0;uint8_t track=0;};
  Track tracks[MaxTracks]{};
  unsigned nt=0;uint16_t ppqn=0,format=0;
  static uint32_t be(const uint8_t*p,unsigned n){uint32_t v=0;while(n--)v=v*256+*p++;return v;}
@@ -38,7 +38,7 @@ struct Smf {
  int next(Event&e){
   int k=-1;for(unsigned i=0;i<nt;++i)if(tracks[i].live&&(k<0||tracks[i].tick<tracks[k].tick))k=int(i);
   if(k<0)return 0;
-  Track&t=tracks[k];e={};e.tick=t.tick;if(t.p==t.end)return -1;
+  Track&t=tracks[k];e={};e.tick=t.tick;e.track=uint8_t(k);if(t.p==t.end)return -1;
   uint8_t s=*t.p++;
   // Running status is track-local; metadata/SysEx clear it.
   if(s<128){if(!t.run)return -1;--t.p;s=t.run;}
@@ -46,7 +46,7 @@ struct Smf {
   if(s<0xf0){
    t.run=s;e.n=(s&0xe0)==0xc0?1:2;
    if(size_t(t.end-t.p)<e.n)return -1;
-   e.a=*t.p++;if(e.n==2)e.b=*t.p++;
+   e.data=t.p;e.a=*t.p++;if(e.n==2)e.b=*t.p++;
    if((e.a|e.b)&128)return -1;
   }else{
    t.run=0;

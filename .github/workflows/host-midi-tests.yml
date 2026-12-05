@@ -17,3 +17,4 @@ jobs:
       - run: g++ -std=c++17 -Wall -Wextra -Werror test_gm_upload.cpp -o /tmp/test_gm_upload && /tmp/test_gm_upload
       - run: g++ -std=c++17 -Wall -Wextra -Werror test_duplex.cpp -o /tmp/test_duplex && /tmp/test_duplex
       - run: g++ -std=c++17 -Wall -Wextra -Werror test_recorder.cpp -o /tmp/test_recorder && /tmp/test_recorder
+      - run: g++ -std=c++17 -Wall -Wextra -Werror test_score_editor.cpp -o /tmp/test_score && /tmp/test_score
