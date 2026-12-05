@@ -5,6 +5,7 @@
 #include "usb_hcd.h"
 #include "midi_desc.h"
 #include "otg_midi.h"
+#include "emt_routes.h"
 
 static uint8_t cfg[1024];
 static midi_config_t midi;
@@ -64,6 +65,10 @@ void otg_routes(uint8_t out[5]){
  out[2]=sound_cable;out[3]=display_cable;out[4]=input_cable;
 }
 bool otg_sound_ready(void){return configured&&sound_cable<midi.out_cables;}
+bool otg_emt_auto_routes(void){
+ if(!configured||!emt_auto_routes(usb_vid,usb_pid,midi.in_cables,midi.out_cables,midi.in_mps,midi.out_mps,sound_cable,display_cable,input_cable))return false;
+ sound_cable=1;display_cable=0;input_cable=0;return true;
+}
 bool otg_set_route(uint8_t op,uint8_t cable){
  if(!otg_is_minilab())return false;
  if(op==5&&cable<midi.out_cables&&cable!=display_cable&&display_cable<midi.out_cables){sound_cable=cable;return true;}

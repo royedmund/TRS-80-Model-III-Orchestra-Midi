@@ -12,11 +12,11 @@ Build: `python build_workstation.py`; import MIDIWORK.CMD as MIDIWORK/CMD into L
 
 ## MiniLab 3 — complete control assignments
 
-### Yamaha EMT-10 performance profile (v0.5.0-alpha.8)
+### Yamaha EMT-10 performance profile (v0.5.0-alpha.9)
 
 The Arturia MiniLab 3 acts as a dedicated control surface for the Yamaha EMT-10, with native voice selection, Voice Variator controls, pedal switches, RGB instrument pads and automatic OLED feedback. The Pico 2 translates the MiniLab's DAW-mode messages locally; the TRS-80 starts and supervises the performance session using EMTPLAY/CMD. This is a host-managed preset, not a permanently stored Arturia MCC User preset.
 
-**Hardware checkpoint:** direct USB enumeration and custom OLED text from the TRS-80 were physically confirmed with alpha.7 (commit [b51656b](https://github.com/royedmund/TRS-80-Model-III-Workstation-Midi/commit/b51656bed58e4aab32c0d8d27143a244107fbc4a)). The complete alpha.8 performance profile, input routing, DIN Thru sound output, control assignments and RGB feedback remain experimental and require physical validation.
+**Hardware checkpoint:** direct USB enumeration and custom OLED text from the TRS-80 were physically confirmed with alpha.7 (commit [b51656b](https://github.com/royedmund/TRS-80-Model-III-Workstation-Midi/commit/b51656bed58e4aab32c0d8d27143a244107fbc4a)). Initial alpha.8 EMTPLAY bench test reported good after manual route setup; individual controls, both note modes, RGB and sustained timing have not been exhaustively verified. [Alpha.8 checkpoint branch](https://github.com/royedmund/TRS-80-Model-III-Workstation-Midi/tree/checkpoint/alpha8-emt10). Alpha.9 adds guarded automatic setup, feedback refinements and session metrics; physical validation pending.
 
 ```mermaid
 flowchart TD
@@ -31,7 +31,7 @@ flowchart TD
 
 | Control | Incoming DAW CC (decimal) | Assigned function | OLED feedback |
 |---|---:|---|---|
-| Main encoder | 28 | Browse the 12 main voices, relative offset-binary | SELECT / voice name |
+| Main encoder | 28 | Browse the 12 main voices, relative offset-binary, up to 3 steps per message | SELECT / voice name |
 | Main encoder press | 118 | Confirm selected voice | EMT-10 / voice name |
 | Knob 1 | 86 | Brightness | MELLOW / NEUTRAL / BRIGHT |
 | Knob 2 | 87 | Attack speed | SLOW / NEUTRAL / FAST |
@@ -74,7 +74,7 @@ Use the unshifted DAW pad banks. Pads transmit channel 10 notes 36–51, interpr
 
 ### Automatic OLED feedback
 
-The display normally shows the selected instrument. Moving a mapped control shows its function and commanded value temporarily, then returns to the selected voice after approximately 1.5 seconds. Updates are coalesced to a maximum of ten display refreshes per second. Example screens:
+The display normally shows the selected instrument. Moving a mapped control shows its function and commanded value temporarily, then returns to the selected voice after approximately 1.5 seconds. Updates are coalesced to a maximum of ten display refreshes per second; alpha.9 skips unchanged OLED and RGB messages and prioritises musical input. Example screens:
 
 | Normal display | Parameter display | Pedal display |
 |---|---|---|
@@ -86,7 +86,7 @@ The OLED shows the profile's commanded state, not readback from the Yamaha.
 
 ### Installation and first performance test
 
-Build the alpha.8 Visual Pico firmware at 19200 baud (see the build instructions below). Preserve the hardware-verified alpha.7 UF2. Connect the MiniLab directly to the powered Pico USB host; initially leave the EMT-10 disconnected. Select DAW mode using Shift + Pad 3. Run MIDIOLED separately for each command:
+Build alpha.9 Visual firmware at 19200 baud. Preserve the working alpha.8 UF2. Connect MiniLab directly to powered Pico host, select DAW mode with Shift + Pad 3, and run EMTPLAY with the appropriate C/S option. On the tested 1C75:020B four-cable device, EMTPLAY automatically sets sound 1, OLED 0, input 0 and performs the known DAW handshake if routes are not already set. No automatic setup for conflicting manual routes or other device variants. Keep keys released during startup. MIDIOLED remains available for manual diagnostics (or alpha.8 setup):
 
 | MIDIOLED command | USB cable | Purpose |
 |---|---:|---|
@@ -108,7 +108,7 @@ EMTPLAY
 - **S — USB Soft Thru:** use only when direct keyboard DIN routing is inactive, to avoid doubled notes. Enables velocity scaling.
 - **BREAK:** close the performance session, release pedals and send All Notes Off. If USB disconnect prevents cleanup, use the Yamaha's local reset/panic or power cycle.
 
-The performance session is exclusive with standalone SMF playback, raw live mode and input monitoring. The MiniLab remains in DAW mode. No GM reset or permanent keyboard configuration writes are required by EMTPLAY.
+On exit, UART0 reports EMT END with event counts, maximum interval between input polls and maximum input processing time. These are firmware timing diagnostics, not measured end-to-end audio latency. The performance session is exclusive with standalone SMF playback, raw live mode and input monitoring. The MiniLab remains in DAW mode. No GM reset or permanent keyboard configuration writes are required by EMTPLAY.
 
 See [EMT-10 performance profile](EMT10-PROFILE.md) for complete implementation and bench-test details, [OLED development](MINILAB-OLED.md) for the verified SysEx display protocol, and [controller profiles](CONTROLLERS.md) for the earlier monitor-only diagnostic. Sources: [Yamaha EMT-10 manual](https://ru.yamaha.com/files/download/other_assets/2/320652/EMT10E.PDF), [Arturia MiniLab 3 general questions](https://support.arturia.com/hc/en-us/articles/6189475866396-MiniLab-3-General-Questions), [MiniLab 3 Ableton integration research](https://github.com/matttturnbull/minilab3).
 

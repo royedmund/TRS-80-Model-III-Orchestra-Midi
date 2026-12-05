@@ -9,11 +9,11 @@ struct EmtProfile {
  uint8_t voice=0,browse=0,upper=0,bass=0,velocity=127;
  uint8_t pedals[3]={0,0,0};
  uint8_t bright=1,attack=1,poly=1,touch=0,bassOct=0;
- bool thru=false,dirty=true,colors=true;
+ bool thru=false,dirty=true,colors=true,homePage=true;
  const char* line1="EMT-10";
  const char* line2=names[0];
- void show(const char*a,const char*b){line1=a;line2=b;dirty=true;}
- void home(){show(bass?bassNames[bass]:"EMT-10",names[bass?upper:voice]);}
+ void show(const char*a,const char*b){line1=a;line2=b;dirty=true;homePage=false;}
+ void home(){static constexpr const char* shortBass[]={"OFF","UPRIGHT","ELEC BASS","SLAP BASS"};show(bass?shortBass[bass]:"EMT-10",names[bass?upper:voice]);homePage=true;}
  static unsigned range(uint8_t v,unsigned n){return unsigned(v)*n/128;}
  template<class Out> bool panic(Out&o){
   for(uint8_t cc:{uint8_t(64),uint8_t(66),uint8_t(67),uint8_t(123)})if(!o.midi(0xb,0xb0,cc,0))return false;
@@ -27,8 +27,9 @@ struct EmtProfile {
   home();return true;
  }
  template<class Out> bool select(Out&o,uint8_t p){
+  if(p==selected()){home();return true;}
   if(p<12){voice=p;browse=p;bass=0;if(p<9)upper=p;}
-  else if(p>=48&&p<=88){bass=uint8_t(1+(p-48)/16);upper=uint8_t((p-48)%16);if(upper>8)return true;poly=1;}
+  else if(p>=48&&p<=88){const uint8_t u=uint8_t((p-48)%16);if(u>8)return true;bass=uint8_t(1+(p-48)/16);upper=u;poly=1;}
   else return true;
   if(!panic(o)||!o.midi(0xc,0xc0,p,0))return false;
   colors=true;home();return true;
@@ -52,7 +53,7 @@ struct EmtProfile {
   }
   if(cin!=0xb)return true;
   switch(a){
-   case 28:{int d=int(v)-64;if(d){int n=int(browse)+(d>0?1:-1);browse=uint8_t((n+12)%12);show("SELECT",names[browse]);}return true;}
+   case 28:{int d=int(v)-64;if(d){if(d>3)d=3;if(d< -3)d=-3;int n=int(browse)+d;browse=uint8_t((n+12)%12);show("SELECT",names[browse]);}return true;}
    case 118:return v>=64?select(o,browse):true;
    case 86:{uint8_t x=uint8_t(range(v,3));if(x==bright)return true;bright=x;show("BRIGHTNESS",x==0?"MELLOW":x==1?"NEUTRAL":"BRIGHT");return o.variator(uint8_t(9-x));}
    case 87:{uint8_t x=uint8_t(range(v,3));if(x==attack)return true;attack=x;show("ATTACK",x==0?"SLOW":x==1?"NEUTRAL":"FAST");return o.variator(uint8_t(0x19-x));}
@@ -60,8 +61,8 @@ struct EmtProfile {
    case 90:{uint8_t x=v>=64;if(x==touch)return true;touch=x;show("TOUCH",x?"96 = MF":"64 = MF");return o.variator(uint8_t(0x50+x));}
    case 110:{uint8_t x=v>=64;if(x==bassOct)return true;bassOct=x;show("BASS OCT",x?"DOWN":"NORMAL");return o.variator(uint8_t(0x60+x));}
    case 111:{uint8_t x=uint8_t(range(v,12));if(!bass&&x==voice)return true;return select(o,x);}
-   case 116:{uint8_t x=uint8_t(range(v,4));if(x==bass)return true;bass=x;return split(o);}
-   case 117:{uint8_t x=uint8_t(range(v,9));if(x==upper)return true;upper=x;return split(o);}
+   case 116:{uint8_t x=uint8_t(range(v,4));if(x==bass)return true;return select(o,x?uint8_t(48+16*(x-1)+upper):upper);}
+   case 117:{uint8_t x=uint8_t(range(v,9));if(x==upper&& (bass||voice==x))return true;return select(o,bass?uint8_t(48+16*(bass-1)+x):x);}
    case 31:velocity=v;if(thru){show("VELOCITY",v<43?"SOFT":v<86?"MEDIUM":"FULL");return true;}
     {uint8_t x=v>=64;if(x==touch)return true;touch=x;show("TOUCH",x?"96 = MF":"64 = MF");return o.variator(uint8_t(0x50+x));}
    case 14:case 15:case 30:case 64:case 66:case 67:{

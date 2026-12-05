@@ -19,6 +19,13 @@ static EmtProfile emt;
 static bool emtActive=false;
 static uint64_t emtNextPoll=0,emtNextFeedback=0,emtHomeAt=0;
 static unsigned emtLed=16;
+static uint8_t emtLedCache[16][3];
+static const char *emtLastLine1=nullptr,*emtLastLine2=nullptr;
+struct EmtMetrics {uint32_t polls=0,naks=0,packets=0,events=0,notes=0,cc=0,frames=0,leds=0,beats=0;uint64_t lastPoll=0,maxGap=0,maxPass=0,started=0;};
+static EmtMetrics emtMetrics;
+static void emtReport(const char* reason){
+ printf("EMT END=%s elapsedMs=%llu polls=%lu nak=%lu packets=%lu events=%lu notes=%lu cc=%lu oled=%lu rgb=%lu heartbeat=%lu maxPollGapUs=%llu maxInputPassUs=%llu\n",reason,(unsigned long long)((time_us_64()-emtMetrics.started)/1000),(unsigned long)emtMetrics.polls,(unsigned long)emtMetrics.naks,(unsigned long)emtMetrics.packets,(unsigned long)emtMetrics.events,(unsigned long)emtMetrics.notes,(unsigned long)emtMetrics.cc,(unsigned long)emtMetrics.frames,(unsigned long)emtMetrics.leds,(unsigned long)emtMetrics.beats,(unsigned long long)emtMetrics.maxGap,(unsigned long long)emtMetrics.maxPass);
+}
 static OledRequest oled;
 static bool oledDiscard=false;
 static InputQueue<256> inputQueue;
@@ -86,7 +93,7 @@ static void resetMetrics(){
  uint32_t irq=save_and_disable_interrupts();rxPeak=(head-tail)&M;restore_interrupts(irq);
 }
 static void stop(uint8_t s){
- if(emtActive){emtActive=false;cleanup=0;gentleCleanup=false;}
+ if(emtActive){emtActive=false;cleanup=0;gentleCleanup=false;emtReport("fault/stop");}
  if(oled.active){oled.reset();oledDiscard=true;}
  if(playing||live){
   cleanup=0;gentleCleanup=s==0x11;
@@ -293,44 +300,75 @@ struct EmtOut {
  }
  bool led(unsigned i){
   uint8_t rgb[3];emt.padColor(i,rgb);
+  if(!std::memcmp(rgb,emtLedCache[i],3))return true;
   const uint8_t msg[]={0xf0,0,0x20,0x6b,0x7f,0x42,2,2,0x16,uint8_t(i<8?52+i:68+i-8),rgb[0],rgb[1],rgb[2],0xf7};
-  return sysex(display,msg,sizeof msg);
+  if(!sysex(display,msg,sizeof msg))return false;
+  std::memcpy(emtLedCache[i],rgb,3);++emtMetrics.leds;return true;
  }
 };
 static EmtOut emtOut(){uint8_t r[5];otg_routes(r);return {r[2],r[3]};}
 static bool startEmt(bool thru){
  uint8_t r[5];otg_routes(r);
- // Explicitly set and test the separate routes via MIDIOLED before arming.
- if(!ready()||!otg_is_minilab()||!otg_has_input()||!otg_sound_ready()||r[2]!=1||r[3]!=0||r[4]!=0||cleanup<80||terminateSysex||clockStopPending)return false;
+ if(!ready()||!otg_is_minilab()||cleanup<80||terminateSysex||clockStopPending){
+  printf("EMT START REJECT not ready or busy\n");return false;
+ }
+ const bool configured=r[2]==1&&r[3]==0&&r[4]==0&&otg_has_input()&&otg_sound_ready();
+ if(!configured){
+  if(!otg_emt_auto_routes()){
+   printf("EMT START REJECT routes in=%u out=%u sound=%02x oled=%02x input=%02x\n",r[0],r[1],r[2],r[3],r[4]);return false;
+  }
+  // Same verified handshake as MIDIOLED I 0. No Yamaha data until setup succeeds.
+  const uint8_t connect[]={0xf0,0,0x20,0x6b,0x7f,0x42,2,0,0x40,0x6a,0x21,0xf7};
+  if(!oledSend(0,oled_identity,sizeof oled_identity)){fault();return false;}
+  sleep_ms(500);
+  if(!oledSend(0,connect,sizeof connect)){fault();return false;}
+  sleep_ms(500);
+  if(!oledSend(0,oled_program,sizeof oled_program)){fault();return false;}
+ }
  auto out=emtOut();if(!emt.start(out,thru)){fault();return false;}
- emtActive=true;emtNextPoll=emtNextFeedback=emtHomeAt=0;emtLed=0;
- printf("EMT PROFILE START thru=%u\n",unsigned(thru));return true;
+ emtMetrics={};emtMetrics.started=time_us_64();
+ emtActive=true;lastRx=time_us_64();emtNextPoll=emtNextFeedback=emtHomeAt=0;emtLed=0;
+ std::memset(emtLedCache,255,sizeof emtLedCache);emtLastLine1=emtLastLine2=nullptr;
+ printf("EMT PROFILE START thru=%u routes=01/00/00 auto=%u\n",unsigned(thru),unsigned(!configured));return true;
 }
-static bool endEmt(){
+static bool endEmt(const char* reason="closed"){
  emtActive=false;auto out=emtOut();
- if(!ready()||!emt.panic(out)){fault();return false;}
- printf("EMT PROFILE STOP\n");return true;
+ const bool ok=ready()&&emt.panic(out);
+ emtReport(ok?reason:"cleanup fault");
+ if(!ok){fault();return false;}
+ return true;
 }
 static void emtPoll(){
  if(!emtActive||!ready())return;
  uint64_t now=time_us_64();if(now<emtNextPoll)return;emtNextPoll=now+1000;
+ const uint64_t begin=now;
+ if(emtMetrics.lastPoll){uint64_t gap=now-emtMetrics.lastPoll;if(gap>emtMetrics.maxGap)emtMetrics.maxGap=gap;}
+ emtMetrics.lastPoll=now;++emtMetrics.polls;
  uint8_t data[64];uint16_t n=0;int rc=otg_receive(data,&n);
  if(rc<0||n%4){fault();return;}
+ if(rc==0)++emtMetrics.naks;else ++emtMetrics.packets;
  auto out=emtOut();
- for(unsigned i=0;i<n;i+=4){if(!emt.event(out,data[i]&15,data[i+1],data[i+2],data[i+3])){fault();return;}}
- // Only update feedback after an input pass; coalesce to 10 display updates/s.
+ for(unsigned i=0;i<n;i+=4){
+  const uint8_t cin=data[i]&15;++emtMetrics.events;
+  if(cin==8||cin==9)++emtMetrics.notes;else if(cin==11)++emtMetrics.cc;
+  if(!emt.event(out,cin,data[i+1],data[i+2],data[i+3])){fault();return;}
+ }
+ now=time_us_64();if(now-begin>emtMetrics.maxPass)emtMetrics.maxPass=now-begin;
  if(emt.colors){emtLed=0;emt.colors=false;}
- now=time_us_64();if(now<emtNextFeedback)return;
+ if(now<emtNextFeedback)return;
+ // Prefer musical traffic. Feedback waits for a quiet poll.
+ if(n)return;
  if(emtHomeAt&&now>=emtHomeAt&&!emt.dirty){emt.home();emtHomeAt=0;}
  if(emt.dirty){
-  const bool home=emt.line1==EmtProfile::bassNames[emt.bass]||!std::strcmp(emt.line1,"EMT-10");
-  if(!out.screen()){fault();return;}
-  emt.dirty=false;emtHomeAt=home?0:now+1500000;emtNextFeedback=now+100000;
+  const bool same=emtLastLine1&&emtLastLine2&&!std::strcmp(emtLastLine1,emt.line1)&&!std::strcmp(emtLastLine2,emt.line2);
+  if(!same){if(!out.screen()){fault();return;}++emtMetrics.frames;emtLastLine1=emt.line1;emtLastLine2=emt.line2;}
+  emt.dirty=false;emtHomeAt=emt.homePage?0:now+1500000;emtNextFeedback=now+100000;
  }else if(emtLed<16){if(!out.led(emtLed++)){fault();return;}emtNextFeedback=now+20000;}
 }
+
 static void hostByte(uint8_t b){
  lastRx=time_us_64();++hostBytes;
- if(emtActive){if(b==0x62||b==0x18){reply(endEmt()?6:0x15);}else if(b==0x63)reply(6);else reply(0x15);return;}
+ if(emtActive){if(b==0x62||b==0x18){reply(endEmt()?6:0x15);}else if(b==0x63){++emtMetrics.beats;reply(6);}else reply(0x15);return;}
  if(oledDiscard)return;
  if(oled.active){if(oled.byte(b))finishOled();return;}
  if(liveDiscard){if(b==0xf4)liveDiscard=false;return;}
@@ -425,10 +463,10 @@ int main(){
  stdio_init_all();gpio_init(PICO_DEFAULT_LED_PIN);gpio_set_dir(PICO_DEFAULT_LED_PIN,GPIO_OUT);
  sleep_ms(1000);
  #ifdef MIDI_VISUAL
- printf("PICOOTGV v0.5.0-alpha.8 scheduler/clock/input/emt-profile baud=%u\n",unsigned(SERIAL_BAUD));
+ printf("PICOOTGV v0.5.0-alpha.9 scheduler/clock/input/emt-autosetup baud=%u\n",unsigned(SERIAL_BAUD));
  activity.clear();
 #else
- printf("PICOOTG v0.5.0-alpha.8 scheduler/clock/input/emt-profile baud=%u\n",unsigned(SERIAL_BAUD));
+ printf("PICOOTG v0.5.0-alpha.9 scheduler/clock/input/emt-autosetup baud=%u\n",unsigned(SERIAL_BAUD));
 #endif
  uart_init(uart1,SERIAL_BAUD);gpio_set_function(4,GPIO_FUNC_UART);gpio_set_function(5,GPIO_FUNC_UART);
  uart_set_format(uart1,8,1,UART_PARITY_NONE);uart_set_hw_flow(uart1,false,false);uart_set_fifo_enabled(uart1,true);
@@ -472,7 +510,7 @@ int main(){
   playback();
   if(monitor&&time_us_64()-lastRx>10000000){monitor=false;inputEnd="host timeout";inputReport=true;inputQueue.reset();}
   inputPoll();
-  if(emtActive&&time_us_64()-lastRx>3000000)endEmt();
+  if(emtActive&&time_us_64()-lastRx>3000000)endEmt("host timeout");
   emtPoll();
   now=time_us_64();
   // UART0 diagnostic output can block. Defer periodic and stop logs until
