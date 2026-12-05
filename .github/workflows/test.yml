@@ -19,7 +19,7 @@ jobs:
           if-no-files-found: error
       - run: python -m unittest -v test_midi_native
       - run: python -m unittest -v test_midicfg
-      - run: python build_midicfg.py
+      - run: cp MIDICFG.CMD /tmp/expected-midicfg.cmd && python build_midicfg.py && cmp MIDICFG.CMD /tmp/expected-midicfg.cmd
       - uses: actions/upload-artifact@v4
         with:
           name: experimental-MIDICFG
