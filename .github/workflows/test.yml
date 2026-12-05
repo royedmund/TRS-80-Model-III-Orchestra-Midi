@@ -40,7 +40,7 @@ jobs:
           name: experimental-EMTPLAY
           path: EMTPLAY.CMD
           if-no-files-found: error
-      - run: python build_mididup.py
+      - run: cp MIDIDUP.CMD /tmp/expected-mididup.cmd && python build_mididup.py && cmp MIDIDUP.CMD /tmp/expected-mididup.cmd
       - uses: actions/upload-artifact@v4
         with:
           name: experimental-MIDIDUP
