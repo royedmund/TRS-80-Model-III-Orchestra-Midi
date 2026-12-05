@@ -88,4 +88,4 @@ For the experimental input checkpoint, build `python build_midirx.py` and import
 See [draft specification](MIDI-NATIVE.md), with offline codec and tests. Alpha.3 firmware remains unchanged. GM1-compatible output; private SysEx ID release gate applies.
 
 ## Reference MIDI hardware
-Roland Sound Canvas SC-55 is the required GM1-compatible output reference for all three application profiles. Roland GAIA SH-01 is the MIDI input keyboard/performance controller for workstation testing. GAIA sound generation and GM2 are not required. See [hardware acceptance criteria](MIDI-NATIVE.md#reference-hardware-and-acceptance-criteria).
+Roland Sound Canvas SC-55 is the required GM1-compatible output reference for all three application profiles. Arturia MiniLab 3 is the reference MIDI input/performance controller, replacing the GAIA SH-01 in the test setup. Use separately powered USB-C and 5-pin DIN MIDI OUT to LEKATO MIDI IN. GM2 and proprietary controller protocols are not required. See [hardware acceptance criteria](MIDI-NATIVE.md#reference-hardware-and-acceptance-criteria).
