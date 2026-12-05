@@ -501,7 +501,7 @@ CALL PL_SD_REOPEN
 JP PL_SELECTED
 PL_EXIT: 
 CALL PL_CLEARBREAK
-JP WORK_MENU
+JP WORK_RETURN
 PL_PRINT: 
 LD A,(HL)
 OR A
@@ -1284,7 +1284,7 @@ LD A,13
 CALL DU_PUT
 DU_EXIT: 
 LD SP,(DU_SAVEDSP)
-JP WORK_MENU
+JP WORK_RETURN
 DU_SAVEDSP: DW 0
 DU_TONE: DB 0
 DU_STAGE: DB 0
@@ -1785,7 +1785,7 @@ LD HL,RE_RETRY_MSG
 CALL RE_PRINT
 RE_EXIT: 
 LD SP,(RE_SAVEDSP)
-JP WORK_MENU
+JP WORK_RETURN
 RE_SAVEDSP: DW 0
 RE_FILEOPEN: DB 0
 RE_SDACTIVE: DB 0
@@ -2031,3 +2031,16 @@ ed_smf: DB 77,84,104,100,0,0,0,6,0,0,0,1,1,224,77,84,114,107,0,0,0,158,0,255,81,
 ed_program: DB 0
 ed_events: DB 0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0
  DB 0,255,47,0
+
+; Preserve operation result on screen before returning to the main menu.
+WORK_RETURN:
+ LD SP,(worksp)
+ CALL work_release
+ LD HL,work_return_msg
+ CALL re_print
+work_return_key:
+ CALL 002Bh
+ OR A
+ JP Z,work_return_key
+ JP work_menu
+work_return_msg: DB 13,80,82,69,83,83,32,65,78,89,32,75,69,89,32,70,79,82,32,87,79,82,75,83,84,65,84,73,79,78,32,77,69,78,85,13,0
