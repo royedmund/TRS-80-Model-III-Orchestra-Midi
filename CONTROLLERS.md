@@ -24,3 +24,5 @@ References:
 - https://ru.yamaha.com/files/download/other_assets/2/320652/EMT10E.PDF (program map and MIDI chart)
 - https://qcte.ca/audio/arturia_minilab/ (reported USB ID)
 - https://github.com/akumanara/openlab-minilab3 (reported USB IDs only; no code copied, no flashing)
+
+Alpha.5 is an experimental diagnostic pacing build; MIDICFG v0.1 protocol unchanged. See [input bench notes](Pico2/OTG/INPUT.md#alpha5--physical-bench-receive-timeout-isolation).

@@ -68,7 +68,7 @@ int otg_receive(uint8_t data[64],uint16_t *actual){
  if(!otg_has_input())return -1;
  hcd_result_t r=hcd_midi_packet(addr,midi.in_ep,&in_toggle,data,midi.in_mps,actual,2);
  if(r==HCD_NO_DATA)return 0;
- if(r!=HCD_OK){++failures;return -1;}
+ if(r!=HCD_OK){++failures;printf("MIDI IN fault result=%d actual=%u SIE=%08lx\n",(int)r,*actual,(unsigned long)hcd_status_raw());return -1;}
  return 1;
 }
 uint32_t otg_packets(void){return packets;}

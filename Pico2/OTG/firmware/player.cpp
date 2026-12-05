@@ -14,6 +14,9 @@
 #include "midi_input.hpp"
 static InputQueue<256> inputQueue;
 static bool monitor=false;
+static uint32_t inPolls=0,inNaks=0,inPackets=0,inBytes=0,inFaults=0,inReplies=0,inReplyBytes=0;
+static bool inputReport=false;
+static const char* inputEnd="none";
 static uint64_t inputEpoch=0,nextInputPoll=0;
 static LiveMidi liveMidi;
 static PacketQueue<128> liveQueue;
@@ -82,6 +85,7 @@ static void stop(uint8_t s){
  }
  if(clockStarted)clockStopPending=true;
  clockOut=clockStarted=false;
+ if(monitor){inputReport=true;if(inFaults==0)inputEnd="session stopped";}
  monitor=false;inputQueue.reset();
  reportPending=true;
  live=liveClosing=liveSysexOpen=false;liveMidi.reset();liveQueue.clear();
@@ -208,20 +212,28 @@ static void playback(){
   }have=false;pos=0;}
  }
 }
+// Pace only diagnostic multi-byte replies, not the legacy upload/playback path.
+// At 19200 8N1 a character is ~521 us; give the Model III UART time to drain.
+static void inputReply(const uint8_t* frame,unsigned n){
+ for(unsigned i=0;i<n;++i){reply(frame[i]);++inReplyBytes;if(i+1<n)sleep_us(1500);}
+ ++inReplies;
+}
 static void inputPoll(){
  if(!monitor||!ready())return;
  const uint64_t now=time_us_64();
  if(now<nextInputPoll)return;
  nextInputPoll=now+2000;
  uint8_t data[64];uint16_t n=0;
+ ++inPolls;
  const int r=otg_receive(data,&n);
- if(r<0){fault();return;}
- if(r>0)inputQueue.ingest(data,n,uint32_t(time_us_64()-inputEpoch));
+ if(r<0){++inFaults;inputEnd="USB fault";inputReport=true;fault();return;}
+ if(r==0)++inNaks;
+ if(r>0){++inPackets;inBytes+=n;inputQueue.ingest(data,n,uint32_t(time_us_64()-inputEpoch));}
 }
 static void inputResponse(bool available){
  uint8_t frame[9]={};
  if(available)inputQueue.response(frame);else frame[0]=0x15;
- for(uint8_t v:frame)reply(v);
+ inputReply(frame,sizeof frame);
 }
 static void hostByte(uint8_t b){
  lastRx=time_us_64();++hostBytes;
@@ -238,7 +250,7 @@ static void hostByte(uint8_t b){
  }
  if(monitor){
   if(b==0x5b)inputResponse(true);
-  else if(b==0x5c||b==0x18){monitor=false;inputQueue.reset();reply(6);}
+  else if(b==0x5c||b==0x18){monitor=false;inputEnd="closed";inputReport=true;inputQueue.reset();reply(6);}
   else reply(0x15);
   return;
  }
@@ -269,13 +281,14 @@ static void hostByte(uint8_t b){
     if(otg_has_input())frame[2]|=4;
     otg_device_info(frame+3);
    }
-   for(uint8_t v:frame)reply(v);
+   inputReply(frame,sizeof frame);
    return;
   }
   if(b==0x59){reply(0x59);return;} // explicit capability probe, single reply
   if(b==0x5a){
    if(!ready()||cleanup<80||terminateSysex||clockStopPending||!otg_has_input()){reply(0x15);return;}
-   inputQueue.reset();inputEpoch=time_us_64();nextInputPoll=inputEpoch;monitor=true;reply(6);return;
+   inputQueue.reset();inPolls=inNaks=inPackets=inBytes=inFaults=inReplies=inReplyBytes=0;
+   inputReport=false;inputEnd="open";inputEpoch=time_us_64();nextInputPoll=inputEpoch;monitor=true;reply(6);return;
   }
   if(b==0x5b){inputResponse(false);return;}
   if(b==0x5c){reply(6);return;}
@@ -303,10 +316,10 @@ int main(){
  stdio_init_all();gpio_init(PICO_DEFAULT_LED_PIN);gpio_set_dir(PICO_DEFAULT_LED_PIN,GPIO_OUT);
  sleep_ms(1000);
  #ifdef MIDI_VISUAL
- printf("PICOOTGV v0.5.0-alpha.4 scheduler/clock/input/info baud=%u\n",unsigned(SERIAL_BAUD));
+ printf("PICOOTGV v0.5.0-alpha.5 scheduler/clock/input/paced-info baud=%u\n",unsigned(SERIAL_BAUD));
  activity.clear();
 #else
- printf("PICOOTG v0.5.0-alpha.4 scheduler/clock/input/info baud=%u\n",unsigned(SERIAL_BAUD));
+ printf("PICOOTG v0.5.0-alpha.5 scheduler/clock/input/paced-info baud=%u\n",unsigned(SERIAL_BAUD));
 #endif
  uart_init(uart1,SERIAL_BAUD);gpio_set_function(4,GPIO_FUNC_UART);gpio_set_function(5,GPIO_FUNC_UART);
  uart_set_format(uart1,8,1,UART_PARITY_NONE);uart_set_hw_flow(uart1,false,false);uart_set_fifo_enabled(uart1,true);
@@ -346,13 +359,17 @@ int main(){
   // Closing an empty live session must also work without a mounted device.
   if(liveClosing&&!liveQueue.front()&&!ready())stop(0x11);
   playback();
-  if(monitor&&time_us_64()-lastRx>10000000){monitor=false;inputQueue.reset();}
+  if(monitor&&time_us_64()-lastRx>10000000){monitor=false;inputEnd="host timeout";inputReport=true;inputQueue.reset();}
   inputPoll();
   now=time_us_64();
   // UART0 diagnostic output can block. Defer periodic and stop logs until
   // idle, after note cleanup; never print a long status line during music.
   if(!playing&&!live&&!liveDiscard&&!monitor&&upload.phase==Upload::Idle&&(cleanup==80||!ready())&&
-     (reportPending||now-lastReport>=2000000)){
+     (reportPending||inputReport||now-lastReport>=2000000)){
+   if(inputReport){
+    printf("INPUT END=%s polls=%lu nak=%lu packets=%lu bytes=%lu faults=%lu replies=%lu replyBytes=%lu\n",inputEnd,(unsigned long)inPolls,(unsigned long)inNaks,(unsigned long)inPackets,(unsigned long)inBytes,(unsigned long)inFaults,(unsigned long)inReplies,(unsigned long)inReplyBytes);
+    inputReport=false;
+   }
    if(reportPending){
     const uint64_t p95=timing.p95UpperUs();
     printf("STOP %02x samples=%llu late10ms=%llu maxUs=%llu p95UpperUs=%llu usbMaxUs=%llu rxPeak=%u livePeak=%u liveOverflow=%lu bins=%llu,%llu,%llu,%llu,%llu\n",
