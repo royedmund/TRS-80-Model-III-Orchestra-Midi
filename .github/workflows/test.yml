@@ -11,6 +11,11 @@ jobs:
       - run: python -m unittest -v test_orchestra
       - run: node test_native.mjs
       - run: cp MIDIWORK.CMD /tmp/expected.cmd && python build_workstation.py && cmp MIDIWORK.CMD /tmp/expected.cmd
+      - uses: actions/upload-artifact@v4
+        with:
+          name: experimental-MIDIWORK
+          path: MIDIWORK.CMD
+          if-no-files-found: error
       - run: cp MIDIRX.CMD /tmp/expected-midirx.cmd && python build_midirx.py && cmp MIDIRX.CMD /tmp/expected-midirx.cmd
       - uses: actions/upload-artifact@v4
         with:

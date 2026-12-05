@@ -4,7 +4,7 @@ A MIDI-first workstation for the TRS-80 Model III, evolved from the Orchestra-90
 
 ## Current priority — universal General MIDI
 
-The primary goal is reliable GM1 playback, visualisation and game audio using a single Pico 2 Visual firmware. The MiniLab/EMT-10 profile remains optional. See the [GM1 hardware acceptance plan](GM1-ACCEPTANCE.md) for the LEKATO/GM1 receiver baseline and unchanged MIDIPLAY, MIDITRAK and game client tests. Alpha.9 has passed the automated workflows; physical GM1 acceptance is pending. No promotion to the stable Simple MIDI OUT repository yet.
+The primary goal is reliable GM1 playback, visualisation and game audio using a single Pico 2 Visual firmware. The MiniLab/EMT-10 profile remains optional. See the [GM1 hardware acceptance plan](GM1-ACCEPTANCE.md) for the LEKATO/GM1 receiver baseline and unchanged MIDIPLAY and game client tests. Alpha.9 has passed the automated workflows; physical GM1 acceptance is pending. No promotion to the stable Simple MIDI OUT repository yet.
 
 ## Generic bidirectional MIDI — alpha.12
 
@@ -18,9 +18,9 @@ The primary goal is reliable GM1 playback, visualisation and game audio using a 
 
 Develop native MIDI recording, sequencing, monitoring and editing on Model III, using Standard MIDI Files for musical exchange and playback. Preserve existing Orchestra compatibility without requiring ORC for new workstation projects. The same Pico firmware must retain standalone SMF playback and real-time game audio. See [workstation roadmap](WORKSTATION.md) and [clock checkpoint](Pico2/OTG/CLOCK.md).
 
-## MIDIWORK v0.1 — first workstation transport utility
+## MIDIWORK v0.2 — integrated workstation
 
-Build: `python build_workstation.py`; import MIDIWORK.CMD as MIDIWORK/CMD into LDOS. 19200 baud, use alpha.2 Visual firmware and wait for ready LED. C probes 59h, uploads a short CRC-protected embedded SMF and plays with 51h (120 then 150 BPM, long rest, FA/F8/FC). K opens legacy live mode and auditions a C major octave with A S D F G H J K. Q/BREAK exits; wait for ready LED before running again. This is a monophonic keyboard audition, not recording, held-note polyphony or a full workstation editor. MIDI IN and external clock following are pending. File upload errors require waiting for timeout; no automatic retry in this diagnostic. No physical testing yet.
+[User guide](MIDIWORK.md): play, GM1 Thru/monitor, record directly to FreHD SD, and create 16-step melody patterns in one CMD. Alpha.13 Visual, 19200, physical validation pending.
 
 ## MiniLab 3 — complete control assignments
 
@@ -131,7 +131,7 @@ flowchart LR
  A[ORC score] --> B[ORCHMIDI/CMD: native READ SCORE PLAY]
  A --> C[PC O2M conversion]
  C --> D[8.3 MID on FreHD SD]
- D --> E[MIDIPLAY or MIDITRAK]
+ D --> E[MIDIWORK playback]
  B --> F[RS-232 / MAX3232]
  E --> F
  F --> G[Pico 2 USB OTG]
@@ -171,7 +171,7 @@ python orc2mid.py SONG.ORC E:\SONG.MID --o2m C:\Tools\O2M.exe
 
 The default argument template assumes input then output. Confirm against the O2M README for your copy; override with repeated --arg values, using {input} and {output} placeholders. Actual O2M executable and sample ORC files were unavailable for end-to-end verification. Converted instrumentation is determined by O2M; inspect or edit programs in a MIDI editor as needed. The wrapper does not reinterpret the Orchestra language itself.
 
-Put SONG.MID on FreHD SD. Run [MIDIPLAY/CMD](https://github.com/royedmund/TRS-80-Model-III-Simple-Midi-Out/tree/main/MIDIPLAY) or [MIDITRAK/CMD](https://github.com/royedmund/TRS-80-Model-III-Simple-Midi-Out/tree/main/MIDITRAK), select the file, and use 19200 baud. The shared player automatically initializes GM1 and handles timing, all 16 channels and GM percussion channel 10.
+Put SONG.MID on FreHD SD. Run [MIDIPLAY/CMD](https://github.com/royedmund/TRS-80-Model-III-Simple-Midi-Out/tree/main/MIDIPLAY), select the file, and use 19200 baud. The shared player automatically initializes GM1 and handles timing, all 16 channels and GM percussion channel 10.
 
 ## Universal Pico 2 firmware — workstation development
 

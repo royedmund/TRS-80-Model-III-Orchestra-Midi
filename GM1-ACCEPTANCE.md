@@ -8,7 +8,6 @@ Model III 48KB, LDOS 5.3.x/FreHD, RS-232 19200 8N1, MAX3232, Pico 2 native USB h
 ## Acceptance sequence
 1. Cold boot Pico with LEKATO. Expect VID 3971 PID 752D, one IN and one OUT cable, ready=1, no USB or UART faults. Reboot Model III if UART previously stuck.
 2. MIDIPLAY: use a known-good GM1 SMF (e.g. existing canyon.mid), 19200 baud. Record file size, upload time, complete playback, all voices/drums, no stuck notes. Repeat with SMF format 0 and 1, tempo changes and long rests. CLEAR cancel, BREAK exit, wait for ready LED. Compare identical file to prior baseline.
-3. MIDITRAK: same file, graphical activity, no audible regression. CLEAR and BREAK.
 4. Star Siege: use existing GM game CMD. Test title music, rapid shots/explosions, demo, CLEAR to menu and exit, then return to MIDIPLAY with no Pico reflash.
 5. MIDIWORK and MIDIRX: clock test and input monitor separately. Simultaneous recording/sequencing is not yet implemented. No need for EMTPLAY.
 6. Unplug/reconnect idle, repeated cold starts, host timeout recovery, cancellation; confirm no stuck notes and safe cleanup. If USB fault prevents cleanup use receiver panic.

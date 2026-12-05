@@ -8,11 +8,11 @@ One operational RP2350 USB OTG firmware (PICOOTGV.uf2) for every TRS-80 Model II
 
 | Mode | Purpose | Host interface |
 |---|---|---|
-| File | MIDIPLAY/MIDITRAK: upload once, play independently using SMF tempo map | Existing A5/42/50/3F/18, optional visual telemetry 56/57 |
+| File | MIDIPLAY: upload once, play independently using SMF tempo map | Existing A5/42/50/3F/18, optional visual telemetry 56/57 |
 | Live | Games: immediate channel messages with optional short scheduled effects | Existing 58/F4 live session; FE is a private keepalive |
 | Sequencer | Orchestra: timestamped score events, keyboard input, recording, optional MIDI clock | New versioned, negotiated packet mode, not yet implemented |
 
-One active host session at a time; USB MIDI IN and OUT can run concurrently within a negotiated session. Preserve all existing legacy wire behavior, including no unsolicited UART replies. New clients can query capabilities while idle using an explicitly reserved command (opcode to be assigned after collision audit); fail safely on older firmware. Do not repurpose standard MIDI bytes inside live mode. Leave legacy MIDIPLAY.CMD and MIDITRAK.CMD unchanged until a tested improvement warrants revision. Keep 8.3 filenames and current FreHD workflow.
+One active host session at a time; USB MIDI IN and OUT can run concurrently within a negotiated session. Preserve all existing legacy wire behavior, including no unsolicited UART replies. New clients can query capabilities while idle using an explicitly reserved command (opcode to be assigned after collision audit); fail safely on older firmware. Do not repurpose standard MIDI bytes inside live mode. Leave legacy MIDIPLAY.CMD unchanged until a tested improvement warrants revision. Keep 8.3 filenames and current FreHD workflow.
 
 ## Common timing and resource model
 
@@ -36,7 +36,7 @@ Stage 1 first implementation: [v0.5.0-alpha.1 scheduler checkpoint](Pico2/OTG/SC
 3. USB MIDI IN: separate endpoint data toggles, bounded poll service, normal no-data/NAK must not trigger disconnect or block scheduled OUT. Distinguish timeout/NAK and genuine faults in host controller. Validate CIN, cable and message length; timestamp complete packets on receipt; queue channel messages, clock/transport and selected system events. Expose overflow diagnostics. No unrequested MIDI echo; optional explicit MIDI thru.
 4. Versioned sequencer protocol: framed length, command/type, sequence number, payload and CRC16; bounded max frame, explicit ACK/NAK, duplicate suppression, credits and error recovery. Host-poll input batches and status to avoid flooding the Model III receive UART (no hardware flow control in current wiring). Define exact opcodes and lengths with tests before publishing. Commands: capability, open/close, tempo, queue events, arm/start, stop, position, input read, buffer status, panic. ACK means accepted by Pico, not played by external synth. Lost ACK must not cause duplicate musical events. Negotiate input support independently of output. Avoid interpreting arbitrary MIDI data as transport control.
 5. Orchestra client: use negotiated mode with timestamps and credits, native note input and recording first; MIDI-to-native score conversion separately with explicit quantization, voice-count and articulation policy. Keep native live mode fallback and the legacy PC ORC-to-SMF path. New workstation development is MIDI-first; independent ORC conversion is a separate later utility, see [ORC format plan](ORC-FORMAT.md). Games retain immediate live path; add scheduled effects only if useful.
-6. Update MIDIPLAY/MIDITRAK only where benchmarks justify it (larger negotiated blocks, position telemetry, optional clock controls); existing clients must continue to work with new firmware. File playback remains locally scheduled on Pico, not streamed in real time over RS-232.
+6. Update MIDIPLAY only where benchmarks justify it (larger negotiated blocks, position telemetry, optional clock controls); existing clients must continue to work with new firmware. File playback remains locally scheduled on Pico, not streamed in real time over RS-232.
 
 ## Acceptance and tests
 

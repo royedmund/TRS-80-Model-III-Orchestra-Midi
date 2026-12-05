@@ -7,7 +7,7 @@ Development copy: TRS-80 Model III Workstation MIDI repository (formerly Orchest
 The only supported hardware for project development is the [Pico 2 native USB OTG interface](Pico2/OTG/README.md): Model III RS-232, bidirectional MAX3232 at 3.3 V, Pico UART1 GP4/GP5, USB MIDI 1.0 adapter, sound module. Default 19200 8N1 (9600 build also available). Use a matching firmware baud. Preserve the hardware-tested UF2.
 
 ## File playback
-MIDIPLAY and MIDITRAK use the existing SMF upload protocol (A5, length, CRC16, 128-byte blocks, 50 play, 3F status, 18 cancel). No changes to their CMD files. MIDITRAK optionally uses 56/57 telemetry.
+MIDIPLAY use the existing SMF upload protocol (A5, length, CRC16, 128-byte blocks, 50 play, 3F status, 18 cancel). No changes to their CMD files. Optional legacy 56/57 telemetry remains available.
 
 New alpha.2 extensions: idle `59h` capability probe returns `59h`; after valid file upload `51h` starts playback with FA/F8/FC instead of ordinary `50h` playback. See [clock contract](Pico2/OTG/CLOCK.md). No new unsolicited UART messages.
 
@@ -31,7 +31,7 @@ Build `Build-PicoOTG.ps1 -Target Visual -Baud 19200 -Clean` for file playback, v
 | [GIF Player](https://github.com/royedmund/TRS-80-Model-III-GIF-player) | [84c039d](https://github.com/royedmund/TRS-80-Model-III-GIF-player/commit/84c039d69a6854d1da5011903820a175101f300f) | Source; local upstream GIF archive and zmac required |
 | [Parallel-port prototype](https://github.com/royedmund/TRS-80-Model-III-Pico-MIDI) | [85b30c2](https://github.com/royedmund/TRS-80-Model-III-Pico-MIDI/commit/85b30c2a67196cfe68a58cb9dc6c89d08942137c) | Retired, redirect only |
 
-Host C++ test of the exact committed live MIDI decoder and test source (Git blob hashes verified) passed with g++ -std=c++17 -Wall -Wextra -Werror. Tests cover channel voice, running status, GM2 reset packetization and unsupported SysEx filtering. The whole RP2350 firmware, serial session handling and hardware are not covered by that test. No physical migration testing or firmware cross-build yet. MIDIPLAY.CMD and MIDITRAK.CMD unchanged.
+Host C++ test of the exact committed live MIDI decoder and test source (Git blob hashes verified) passed with g++ -std=c++17 -Wall -Wextra -Werror. Tests cover channel voice, running status, GM2 reset packetization and unsupported SysEx filtering. The whole RP2350 firmware, serial session handling and hardware are not covered by that test. No physical migration testing or firmware cross-build yet. MIDIPLAY.CMD unchanged.
 
 ## Generic duplex checkpoint (alpha.10)
 See [DUPLEX.md](DUPLEX.md) for negotiated idle commands 64–69h, buffered capture and explicit Soft Thru. Existing clients unchanged.

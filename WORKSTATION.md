@@ -35,3 +35,6 @@ Generic simultaneous USB MIDI input/host output and opt-in Soft Thru checkpoint:
 
 ## MIDIREC v0.2
 First GM1 recorder with SMF0 direct save to FreHD FAT SD: [RECORDING.md](RECORDING.md). Experimental, no multitrack or editing yet.
+
+## Current integrated client
+[MIDIWORK v0.2](MIDIWORK.md) supersedes the separate player, duplex and recorder front ends for development. First 16-step melody editor included. Standalone diagnostics retained for isolation; no stable repo migration yet.
