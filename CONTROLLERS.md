@@ -26,3 +26,6 @@ References:
 - https://github.com/akumanara/openlab-minilab3 (reported USB IDs only; no code copied, no flashing)
 
 Alpha.5 is an experimental diagnostic pacing build; MIDICFG v0.1 protocol unchanged. See [input bench notes](Pico2/OTG/INPUT.md#alpha5--physical-bench-receive-timeout-isolation).
+
+## OLED feedback research
+See [MiniLab 3 OLED feedback](MINILAB-OLED.md) for a Windows USB display test and proposed RS-232-driven display architecture. Alpha.5 firmware and MIDICFG unchanged.

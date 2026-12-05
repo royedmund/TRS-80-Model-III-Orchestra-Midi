@@ -25,3 +25,4 @@ jobs:
           name: experimental-MIDICFG
           path: MIDICFG.CMD
           if-no-files-found: error
+      - run: python -m unittest -v test_minilab_oled
