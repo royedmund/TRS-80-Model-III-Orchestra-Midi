@@ -33,3 +33,10 @@ jobs:
           name: experimental-MIDIOLED
           path: MIDIOLED.CMD
           if-no-files-found: error
+      - run: g++ -std=c++17 -Wall -Wextra -Werror Pico2/OTG/firmware/test_emt_profile.cpp -o /tmp/test_emt_profile && /tmp/test_emt_profile
+      - run: python build_emtplay.py
+      - uses: actions/upload-artifact@v4
+        with:
+          name: experimental-EMTPLAY
+          path: EMTPLAY.CMD
+          if-no-files-found: error

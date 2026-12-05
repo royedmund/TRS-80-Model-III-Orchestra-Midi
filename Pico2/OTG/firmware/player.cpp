@@ -13,6 +13,12 @@
 #include "beat_clock.hpp"
 #include "midi_input.hpp"
 #include "oled_request.hpp"
+#include "emt_profile.hpp"
+#include <cstring>
+static EmtProfile emt;
+static bool emtActive=false;
+static uint64_t emtNextPoll=0,emtNextFeedback=0,emtHomeAt=0;
+static unsigned emtLed=16;
 static OledRequest oled;
 static bool oledDiscard=false;
 static InputQueue<256> inputQueue;
@@ -80,6 +86,7 @@ static void resetMetrics(){
  uint32_t irq=save_and_disable_interrupts();rxPeak=(head-tail)&M;restore_interrupts(irq);
 }
 static void stop(uint8_t s){
+ if(emtActive){emtActive=false;cleanup=0;gentleCleanup=false;}
  if(oled.active){oled.reset();oledDiscard=true;}
  if(playing||live){
   cleanup=0;gentleCleanup=s==0x11;
@@ -268,8 +275,62 @@ static void finishOled(){
  if(!ok){fault();reply(0x15);return;}
  reply(6);
 }
+struct EmtOut {
+ uint8_t sound,display;
+ bool midi(uint8_t cin,uint8_t a,uint8_t b,uint8_t c){return otg_send_cable(sound,cin,a,b,c,false);}
+ bool sysex(uint8_t route,const uint8_t*data,unsigned n){
+  uint8_t wire[64];unsigned count=oled_packetize(route,data,n,wire);
+  return count&&otg_send_batch_ex(route,wire,count,false);
+ }
+ bool variator(uint8_t code){const uint8_t msg[]={0xf0,0x43,0x73,0x11,0x11,code,0xf7};return sysex(sound,msg,sizeof msg);}
+ bool screen(){
+  OledRequest r;r.start();r.data[0]=0;r.data[1]=display;
+  for(unsigned i=3;i<35;++i)r.data[i]=32;
+  for(unsigned i=0;i<10&&emt.line1[i];++i)r.data[3+i]=uint8_t(emt.line1[i]);
+  for(unsigned i=0;i<16&&emt.line2[i];++i)r.data[19+i]=uint8_t(emt.line2[i]);
+  uint16_t c=OledRequest::crc(r.data,35);r.data[35]=c>>8;r.data[36]=c;r.used=37;
+  uint8_t data[52];unsigned n=r.sysex(data);return n&&sysex(display,data,n);
+ }
+ bool led(unsigned i){
+  uint8_t rgb[3];emt.padColor(i,rgb);
+  const uint8_t msg[]={0xf0,0,0x20,0x6b,0x7f,0x42,2,2,0x16,uint8_t(i<8?52+i:68+i-8),rgb[0],rgb[1],rgb[2],0xf7};
+  return sysex(display,msg,sizeof msg);
+ }
+};
+static EmtOut emtOut(){uint8_t r[5];otg_routes(r);return {r[2],r[3]};}
+static bool startEmt(bool thru){
+ uint8_t r[5];otg_routes(r);
+ // Explicitly set and test the separate routes via MIDIOLED before arming.
+ if(!ready()||!otg_is_minilab()||!otg_has_input()||!otg_sound_ready()||r[2]!=1||r[3]!=0||r[4]!=0||cleanup<80||terminateSysex||clockStopPending)return false;
+ auto out=emtOut();if(!emt.start(out,thru)){fault();return false;}
+ emtActive=true;emtNextPoll=emtNextFeedback=emtHomeAt=0;emtLed=0;
+ printf("EMT PROFILE START thru=%u\n",unsigned(thru));return true;
+}
+static bool endEmt(){
+ emtActive=false;auto out=emtOut();
+ if(!ready()||!emt.panic(out)){fault();return false;}
+ printf("EMT PROFILE STOP\n");return true;
+}
+static void emtPoll(){
+ if(!emtActive||!ready())return;
+ uint64_t now=time_us_64();if(now<emtNextPoll)return;emtNextPoll=now+1000;
+ uint8_t data[64];uint16_t n=0;int rc=otg_receive(data,&n);
+ if(rc<0||n%4){fault();return;}
+ auto out=emtOut();
+ for(unsigned i=0;i<n;i+=4){if(!emt.event(out,data[i]&15,data[i+1],data[i+2],data[i+3])){fault();return;}}
+ // Only update feedback after an input pass; coalesce to 10 display updates/s.
+ if(emt.colors){emtLed=0;emt.colors=false;}
+ now=time_us_64();if(now<emtNextFeedback)return;
+ if(emtHomeAt&&now>=emtHomeAt&&!emt.dirty){emt.home();emtHomeAt=0;}
+ if(emt.dirty){
+  const bool home=emt.line1==EmtProfile::bassNames[emt.bass]||!std::strcmp(emt.line1,"EMT-10");
+  if(!out.screen()){fault();return;}
+  emt.dirty=false;emtHomeAt=home?0:now+1500000;emtNextFeedback=now+100000;
+ }else if(emtLed<16){if(!out.led(emtLed++)){fault();return;}emtNextFeedback=now+20000;}
+}
 static void hostByte(uint8_t b){
  lastRx=time_us_64();++hostBytes;
+ if(emtActive){if(b==0x62||b==0x18){reply(endEmt()?6:0x15);}else if(b==0x63)reply(6);else reply(0x15);return;}
  if(oledDiscard)return;
  if(oled.active){if(oled.byte(b))finishOled();return;}
  if(liveDiscard){if(b==0xf4)liveDiscard=false;return;}
@@ -309,6 +370,9 @@ static void hostByte(uint8_t b){
   return;
  }
  if(upload.phase==Upload::Idle){
+  if(b==0x60||b==0x61){reply(startEmt(b==0x61)?6:0x15);return;}
+  if(b==0x62){reply(6);return;}
+  if(b==0x63){reply(0x15);return;}
   if(b==0x5e){
    uint8_t frame[8]={0x5e,1,0,0,0,255,255,255};
    if(ready()&&otg_is_minilab()){frame[2]=1;otg_routes(frame+3);}
@@ -361,10 +425,10 @@ int main(){
  stdio_init_all();gpio_init(PICO_DEFAULT_LED_PIN);gpio_set_dir(PICO_DEFAULT_LED_PIN,GPIO_OUT);
  sleep_ms(1000);
  #ifdef MIDI_VISUAL
- printf("PICOOTGV v0.5.0-alpha.7 scheduler/clock/input/oled-ableton baud=%u\n",unsigned(SERIAL_BAUD));
+ printf("PICOOTGV v0.5.0-alpha.8 scheduler/clock/input/emt-profile baud=%u\n",unsigned(SERIAL_BAUD));
  activity.clear();
 #else
- printf("PICOOTG v0.5.0-alpha.7 scheduler/clock/input/oled-ableton baud=%u\n",unsigned(SERIAL_BAUD));
+ printf("PICOOTG v0.5.0-alpha.8 scheduler/clock/input/emt-profile baud=%u\n",unsigned(SERIAL_BAUD));
 #endif
  uart_init(uart1,SERIAL_BAUD);gpio_set_function(4,GPIO_FUNC_UART);gpio_set_function(5,GPIO_FUNC_UART);
  uart_set_format(uart1,8,1,UART_PARITY_NONE);uart_set_hw_flow(uart1,false,false);uart_set_fifo_enabled(uart1,true);
@@ -408,10 +472,12 @@ int main(){
   playback();
   if(monitor&&time_us_64()-lastRx>10000000){monitor=false;inputEnd="host timeout";inputReport=true;inputQueue.reset();}
   inputPoll();
+  if(emtActive&&time_us_64()-lastRx>3000000)endEmt();
+  emtPoll();
   now=time_us_64();
   // UART0 diagnostic output can block. Defer periodic and stop logs until
   // idle, after note cleanup; never print a long status line during music.
-  if(!playing&&!live&&!liveDiscard&&!monitor&&upload.phase==Upload::Idle&&(cleanup==80||!ready())&&
+  if(!playing&&!live&&!liveDiscard&&!monitor&&!emtActive&&upload.phase==Upload::Idle&&(cleanup==80||!ready())&&
      (reportPending||inputReport||now-lastReport>=2000000)){
    if(inputReport){
     printf("INPUT END=%s polls=%lu nak=%lu packets=%lu bytes=%lu faults=%lu replies=%lu replyBytes=%lu\n",inputEnd,(unsigned long)inPolls,(unsigned long)inNaks,(unsigned long)inPackets,(unsigned long)inBytes,(unsigned long)inFaults,(unsigned long)inReplies,(unsigned long)inReplyBytes);
