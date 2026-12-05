@@ -2,6 +2,10 @@
 
 A MIDI-first workstation for the TRS-80 Model III, evolved from the Orchestra-90 MIDI project. Retain the original Orchestra editor and score compiler as a legacy compatibility path while developing an independent workstation. Model III, 48 KB, LDOS 5.3.x, FreHD. Pico 2 is the sole hardware target. This repository temporarily hosts universal firmware development; see [development and promotion policy](FIRMWARE-DEVELOPMENT.md).
 
+## Current priority — universal General MIDI
+
+The primary goal is reliable GM1 playback, visualisation and game audio using a single Pico 2 Visual firmware. The MiniLab/EMT-10 profile remains optional. See the [GM1 hardware acceptance plan](GM1-ACCEPTANCE.md) for the LEKATO/GM1 receiver baseline and unchanged MIDIPLAY, MIDITRAK and game client tests. Alpha.9 has passed the automated workflows; physical GM1 acceptance is pending. No promotion to the stable Simple MIDI OUT repository yet.
+
 ## Workstation direction
 
 Develop native MIDI recording, sequencing, monitoring and editing on Model III, using Standard MIDI Files for musical exchange and playback. Preserve existing Orchestra compatibility without requiring ORC for new workstation projects. The same Pico firmware must retain standalone SMF playback and real-time game audio. See [workstation roadmap](WORKSTATION.md) and [clock checkpoint](Pico2/OTG/CLOCK.md).

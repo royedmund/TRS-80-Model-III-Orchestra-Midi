@@ -23,3 +23,6 @@ See [roadmap](UNIFIED-MIDI.md), [interface](INTERFACE.md), and [scheduler checkp
 
 ## Native USB and downstream optimisation policy
 Use native RP2350 USB host registers only; no TinyUSB or PIO USB dependency. Keep original clients as regression baselines, but optimise MIDIPLAY, MIDITRAK and games after the new engine is stable. Experimental input checkpoint: [INPUT.md](Pico2/OTG/INPUT.md).
+
+## 5 December 2026 — GM1 refocus
+The initial EMT-10 performance profile is preserved as optional functionality. Prioritise the unchanged general MIDI file and game clients and measured regression testing now, before further controller-specific work or sequencer features. See [GM1 acceptance plan](GM1-ACCEPTANCE.md). The explicit hardware-validation and approval gate before promotion remains in force.

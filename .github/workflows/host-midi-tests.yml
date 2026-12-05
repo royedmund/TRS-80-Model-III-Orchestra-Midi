@@ -14,3 +14,4 @@ jobs:
       - run: cc -std=c11 -Wall -Wextra -Werror midi_desc.c test_midi_desc.c -o /tmp/test_desc && /tmp/test_desc
       - run: g++ -std=c++17 -Wall -Wextra -Werror test_beat_clock.cpp -o /tmp/test_clock && /tmp/test_clock
       - run: g++ -std=c++17 -Wall -Wextra -Werror -pedantic test_midi_input.cpp -o /tmp/test_input && /tmp/test_input
+      - run: g++ -std=c++17 -Wall -Wextra -Werror test_gm_upload.cpp -o /tmp/test_gm_upload && /tmp/test_gm_upload

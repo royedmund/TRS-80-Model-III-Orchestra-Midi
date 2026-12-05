@@ -62,3 +62,6 @@ See [MIDI-NATIVE.md](MIDI-NATIVE.md) for proposed MIDI 1.0 transport, GM1 compat
 
 ### Reference instrument roles
 Use the original Roland Sound Canvas SC-55 as the primary acceptance target for all output modes. Use Arturia MiniLab 3 as the reference MIDI input controller, via separately powered DIN MIDI OUT into LEKATO. GM1 is the baseline; GM2, proprietary controller integrations and GS extensions are not dependencies. See [hardware acceptance criteria](MIDI-NATIVE.md#reference-hardware-and-acceptance-criteria).
+
+### Current priority — GM1 regression checkpoint
+Return to standalone playback, visualisation and game audio before further MiniLab/EMT-10 features. Alpha.9 compiled and host-tested; physical GM1 compatibility with this revision is pending. See [GM1 acceptance plan](GM1-ACCEPTANCE.md). The optional EMT-10 profile is not a GM requirement.
