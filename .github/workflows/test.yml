@@ -27,7 +27,7 @@ jobs:
           if-no-files-found: error
       - run: python -m unittest -v test_minilab_oled
       - run: g++ -std=c++17 -Wall -Wextra -Werror Pico2/OTG/firmware/test_oled_request.cpp -o /tmp/test_oled_request && /tmp/test_oled_request
-      - run: python build_midioled.py
+      - run: cp MIDIOLED.CMD /tmp/expected-midioled.cmd && python build_midioled.py && cmp MIDIOLED.CMD /tmp/expected-midioled.cmd
       - uses: actions/upload-artifact@v4
         with:
           name: experimental-MIDIOLED
