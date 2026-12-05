@@ -13,6 +13,7 @@
 #include "beat_clock.hpp"
 #include "midi_input.hpp"
 #include "duplex.hpp"
+#include "recorder.hpp"
 #include "oled_request.hpp"
 #include "emt_profile.hpp"
 #include <cstring>
@@ -61,6 +62,8 @@ static VisualActivity activity;
 #endif
 static uint8_t arena[FileCap];
 static Upload upload(arena);
+static Recorder recorder(arena);
+static bool recordClosing=false;
 static Smf smf;
 static SmfTime timeline;
 static Smf::Event ev;
@@ -100,6 +103,8 @@ static void resetMetrics(){
  uint32_t irq=save_and_disable_interrupts();rxPeak=(head-tail)&M;restore_interrupts(irq);
 }
 static void stop(uint8_t s){
+ if(recorder.active){if(s==0x11&&recordClosing){recorder.finish();printf("RECORD SAVED IN RAM bytes=%u crc=%04x\n",recorder.used,unsigned(recorder.checksum));}else{recorder.invalidate();printf("RECORD ABORT state=%02x\n",unsigned(s));}}
+ recordClosing=false;
  if(emtActive){emtActive=false;cleanup=0;gentleCleanup=false;emtReport("fault/stop");}
  if(oled.active){oled.reset();oledDiscard=true;}
  if(playing||live||duplex){
@@ -166,6 +171,7 @@ static void playback(){
     timing.observe(e.due,dispatch);++events;
     late=uint32_t(timing.over10ms);
     liveQueue.pop();
+    if(recorder.active&&!recorder.event(e)){stop(0x15);return;}
     if(e.cin==4&&e.a==0xf0)liveSysexOpen=true;
     if(e.cin>=5&&e.cin<=7)liveSysexOpen=false;
     if(e.cin>=8&&e.cin<=14){
@@ -176,7 +182,7 @@ static void playback(){
    }
    return;
   }
-  if(liveClosing)stop(0x11);
+  if(liveClosing||recordClosing)stop(0x11);
   return;
  }
  if(!playing)return;
@@ -245,7 +251,7 @@ static void inputReply(const uint8_t* frame,unsigned n){
  ++inReplies;
 }
 static void inputPoll(){
- if((!monitor&&!duplex)||!ready())return;
+ if((!monitor&&!duplex)||!ready()||recordClosing)return;
  const uint64_t now=time_us_64();
  if(now<nextInputPoll)return;
  nextInputPoll=now+2000;
@@ -254,7 +260,7 @@ static void inputPoll(){
  const int r=otg_receive(data,&n);
  if(r<0){++inFaults;inputEnd="USB fault";inputReport=true;fault();return;}
  if(r==0)++inNaks;
- if(r>0){++inPackets;inBytes+=n;const uint64_t stamp=time_us_64();inputQueue.ingest(data,n,uint32_t(stamp-inputEpoch));
+ if(r>0){++inPackets;inBytes+=n;const uint64_t stamp=time_us_64();if(!recorder.active)inputQueue.ingest(data,n,uint32_t(stamp-inputEpoch));
   if(duplex&&duplexPolicy!=ThruPolicy::Off&&n%4==0){for(unsigned i=0;i<n;i+=4){
    MidiPacket out[3];unsigned count=thruPackets(duplexPolicy,data+i,stamp,out);
    if(!count)continue;
@@ -387,7 +393,7 @@ static void duplexReplyService(){
  if(duplexReplyPos==9)++inReplies;
 }
 static void duplexCloseService(){
- if(!duplexClosePending)return;
+ if(!duplexClosePending||recordClosing)return;
  // A USB fault marks mounted=false and terminates cleanup; never ACK that as success.
  if(mounted&&(cleanup<80||terminateSysex||clockStopPending))return;
  const bool ok=ready()&&cleanup==80&&status==0x11&&!terminateSysex&&!clockStopPending;
@@ -412,6 +418,12 @@ static void hostByte(uint8_t b){
  if(duplexClosePending)return; // host must await terminal close response
  if(duplex){
   if(duplexReplyPos!=9){++duplexRejected;return;} // stop-and-wait, no interleaved replies
+  if(recorder.active){
+   if(b==0x6c)reply(6);
+   else if(b==0x69){duplexClosePending=true;recordClosing=true;}
+   else reply(0x15);
+   return;
+  }
   if(duplexTx.active){
    if(duplexTx.byte(b)){
     const bool valid=duplexTx.valid();
@@ -466,6 +478,10 @@ static void hostByte(uint8_t b){
   return;
  }
  if(upload.phase==Upload::Idle){
+  if(b==0x6f){reply(0x6f);return;}
+  if(b==0x6b){const bool ok=openDuplex(ThruPolicy::GM1);if(ok){recorder.start(inputEpoch);recordClosing=false;printf("RECORD START GM1\n");}reply(ok?6:0x15);return;}
+  if(b==0x6d){uint8_t frame[4];recorder.info(frame);inputReply(frame,sizeof frame);return;}
+  if(b==0x6e){uint8_t frame[16];recorder.block(frame);inputReply(frame,sizeof frame);return;}
   if(b==0x64){reply(0x64);return;}
   if(b==0x65||b==0x66||b==0x6a){reply(openDuplex(b==0x65?ThruPolicy::Off:b==0x66?ThruPolicy::Transparent:ThruPolicy::GM1)?6:0x15);return;}
   if(b==0x67||b==0x68){reply(0x15);return;}
@@ -505,6 +521,7 @@ static void hostByte(uint8_t b){
   if(b==0x18){reply(0x12);return;}
   if(b==0xa5){++handshakes;
    if(!ready()||!otg_sound_ready()||cleanup<80||terminateSysex||clockStopPending){reply(0x15);printf("UART1 A5 -> 15 (USB not ready)\n");return;}
+   recorder.invalidate();
    printf("UART1 A5 -> 06 (upload handshake)\n");
   }
  }
@@ -525,10 +542,10 @@ int main(){
  stdio_init_all();gpio_init(PICO_DEFAULT_LED_PIN);gpio_set_dir(PICO_DEFAULT_LED_PIN,GPIO_OUT);
  sleep_ms(1000);
  #ifdef MIDI_VISUAL
- printf("PICOOTGV v0.5.0-alpha.12 scheduler/clock/gm-thru baud=%u\n",unsigned(SERIAL_BAUD));
+ printf("PICOOTGV v0.5.0-alpha.13 scheduler/clock/gm-record baud=%u\n",unsigned(SERIAL_BAUD));
  activity.clear();
 #else
- printf("PICOOTG v0.5.0-alpha.12 scheduler/clock/gm-thru baud=%u\n",unsigned(SERIAL_BAUD));
+ printf("PICOOTG v0.5.0-alpha.13 scheduler/clock/gm-record baud=%u\n",unsigned(SERIAL_BAUD));
 #endif
  uart_init(uart1,SERIAL_BAUD);gpio_set_function(4,GPIO_FUNC_UART);gpio_set_function(5,GPIO_FUNC_UART);
  uart_set_format(uart1,8,1,UART_PARITY_NONE);uart_set_hw_flow(uart1,false,false);uart_set_fifo_enabled(uart1,true);

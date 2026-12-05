@@ -10,6 +10,10 @@ The primary goal is reliable GM1 playback, visualisation and game audio using a 
 
 [Duplex checkpoint](DUPLEX.md): simultaneous timestamped MIDI input and host-driven channel output, optional Soft Thru, no proprietary controller dependency. MIDIDUP/CMD is the bench utility. Alpha.10 initial test tone and Soft Thru worked once, repeat run failed; alpha.11 defers close ACK until cleanup and reports explicit open rejection causes. Alpha.11 restart fix physically reported working. Alpha.12 adds MIDIDUP v0.2 G (GM1 bank-safe Thru) alongside T (transparent), preserving original capture. Existing file and game clients unchanged; new bank policy requires physical validation.
 
+## MIDIREC v0.1 — GM1 recording (alpha.13)
+
+[Recording guide](RECORDING.md): record the GM1 Soft Thru performance on Pico, save SMF0 to an LDOS drive after BREAK. Alpha.12 GM1 hardware checkpoint preserved; alpha.13 experimental.
+
 ## Workstation direction
 
 Develop native MIDI recording, sequencing, monitoring and editing on Model III, using Standard MIDI Files for musical exchange and playback. Preserve existing Orchestra compatibility without requiring ORC for new workstation projects. The same Pico firmware must retain standalone SMF playback and real-time game audio. See [workstation roadmap](WORKSTATION.md) and [clock checkpoint](Pico2/OTG/CLOCK.md).

@@ -46,3 +46,9 @@ jobs:
           name: experimental-MIDIDUP
           path: MIDIDUP.CMD
           if-no-files-found: error
+      - run: python build_midirec.py
+      - uses: actions/upload-artifact@v4
+        with:
+          name: experimental-MIDIREC
+          path: MIDIREC.CMD
+          if-no-files-found: error
