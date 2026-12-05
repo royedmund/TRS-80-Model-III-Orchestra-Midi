@@ -1,6 +1,6 @@
 # Shared MIDI interface — Model III
 
-Development copy: Orchestra repository. See [promotion policy](FIRMWARE-DEVELOPMENT.md). Existing clients remain in Simple MIDI OUT until promotion.
+Development copy: TRS-80 Model III Workstation MIDI repository (formerly Orchestra MIDI). See [promotion policy](FIRMWARE-DEVELOPMENT.md). Existing clients remain in Simple MIDI OUT until promotion.
 
 [Unified MIDI coprocessor development specification](UNIFIED-MIDI.md): one operational Pico 2 firmware for file playback, games and bidirectional Orchestra. See the [scheduler checkpoint](Pico2/OTG/SCHEDULER.md) for v0.5.0-alpha.1. Legacy wire protocol is unchanged; alpha.2 adds opt-in SMF clock, MIDI IN remains pending.
 
@@ -27,7 +27,7 @@ Build `Build-PicoOTG.ps1 -Target Visual -Baud 19200 -Clean` for file playback, v
 |---|---|---|
 | [EMT-10 Invaders](https://github.com/royedmund/TRS-80-Model-III-EMT-10-Invaders) | [9fa6c55](https://github.com/royedmund/TRS-80-Model-III-EMT-10-Invaders/commit/9fa6c5569ba47c8575c113e3ce742da6d1dee44b) | New 5877-byte INVADERS.CMD, load records checked |
 | [Space Invaders](https://github.com/royedmund/trs80-space-invaders) | [c5bb492](https://github.com/royedmund/trs80-space-invaders/commit/c5bb49230cec065661f69638cd9674af3c34447e) | SC-55/GAIA source migration; rebuild with zmac. Independent encoder differed from historical GAIA payload by two bytes in length, so no replacement MIDI game binaries published. |
-| [Orchestra MIDI](https://github.com/royedmund/TRS-80-Model-III-Orchestra-Midi) | [06e4876](https://github.com/royedmund/TRS-80-Model-III-Orchestra-Midi/commit/06e48765c17aa20805927022fbeccdd354205a62) | Source; original matching ORCH90/CMD required locally |
+| [Orchestra MIDI](https://github.com/royedmund/TRS-80-Model-III-Workstation-Midi) | [06e4876](https://github.com/royedmund/TRS-80-Model-III-Workstation-Midi/commit/06e48765c17aa20805927022fbeccdd354205a62) | Source; original matching ORCH90/CMD required locally |
 | [GIF Player](https://github.com/royedmund/TRS-80-Model-III-GIF-player) | [84c039d](https://github.com/royedmund/TRS-80-Model-III-GIF-player/commit/84c039d69a6854d1da5011903820a175101f300f) | Source; local upstream GIF archive and zmac required |
 | [Parallel-port prototype](https://github.com/royedmund/TRS-80-Model-III-Pico-MIDI) | [85b30c2](https://github.com/royedmund/TRS-80-Model-III-Pico-MIDI/commit/85b30c2a67196cfe68a58cb9dc6c89d08942137c) | Retired, redirect only |
 

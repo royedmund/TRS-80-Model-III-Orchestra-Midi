@@ -1,16 +1,16 @@
-# TRS-80 Z80 MIDI Workstation — Orchestra
+# TRS-80 Z80 MIDI Workstation
 
-Preserve the original Orchestra-90 editor and score compiler while moving sound to the shared Pico 2 General MIDI interface. Model III, 48 KB, LDOS 5.3.x, FreHD. Pico 2 is the sole hardware target. This repository temporarily hosts universal firmware development; see [development and promotion policy](FIRMWARE-DEVELOPMENT.md).
+A MIDI-first workstation for the TRS-80 Model III, evolved from the Orchestra-90 MIDI project. Retain the original Orchestra editor and score compiler as a legacy compatibility path while developing an independent workstation. Model III, 48 KB, LDOS 5.3.x, FreHD. Pico 2 is the sole hardware target. This repository temporarily hosts universal firmware development; see [development and promotion policy](FIRMWARE-DEVELOPMENT.md).
 
 ## Workstation direction
 
-Preserve native Orchestra and develop MIDI recording, sequencing, monitoring and editing on Model III. The same Pico firmware must retain standalone SMF playback and real-time game audio. See [workstation roadmap](WORKSTATION.md) and [clock checkpoint](Pico2/OTG/CLOCK.md).
+Develop native MIDI recording, sequencing, monitoring and editing on Model III, using Standard MIDI Files for musical exchange and playback. Preserve existing Orchestra compatibility without requiring ORC for new workstation projects. The same Pico firmware must retain standalone SMF playback and real-time game audio. See [workstation roadmap](WORKSTATION.md) and [clock checkpoint](Pico2/OTG/CLOCK.md).
 
 ## MIDIWORK v0.1 — first workstation transport utility
 
 Build: `python build_workstation.py`; import MIDIWORK.CMD as MIDIWORK/CMD into LDOS. 19200 baud, use alpha.2 Visual firmware and wait for ready LED. C probes 59h, uploads a short CRC-protected embedded SMF and plays with 51h (120 then 150 BPM, long rest, FA/F8/FC). K opens legacy live mode and auditions a C major octave with A S D F G H J K. Q/BREAK exits; wait for ready LED before running again. This is a monophonic keyboard audition, not recording, held-note polyphony or a full workstation editor. MIDI IN and external clock following are pending. File upload errors require waiting for timeout; no automatic retry in this diagnostic. No physical testing yet.
 
-## Two playback paths
+## Legacy Orchestra playback and conversion paths
 
 ```mermaid
 flowchart LR
@@ -45,7 +45,9 @@ Import ORCHMIDI.CMD into LDOS as ORCHMIDI/CMD. Use native READ, SCORE, PLAY. Ori
 
 These are chosen defaults, not a reconstruction of the original waveforms. Native percussion/noise is currently omitted; native timing and pitch calibration remain approximate. Fixed velocity, unchanged pitches held per voice, explicit cleanup and FE keepalive every 16 duration units. The v0.3 engine uses one five-byte active-note table, a shared note sender and a register-held score cursor; only configured channels receive program changes. BREAK or 0 attempts note cleanup and closes the session.
 
-### Convert ORC scores to standard MIDI on Windows
+### Convert ORC scores to standard MIDI on Windows (interim O2M wrapper)
+
+A later independent standalone ORC-to-MIDI converter is planned. See [ORC format research and conversion plan](ORC-FORMAT.md). The current wrapper remains available; it is not an independent ORC decoder.
 
 Use Jon Bokelman's [O2M converter](https://www.trs-80.com/sub-details-orchestra.htm#) (2002), obtained separately. The Python wrapper calls the external converter, validates SMF 0/1 PPQN output (up to 256 KiB, 64 tracks), and writes an 8.3 filename. No third-party program or scores bundled. If O2M requires ASCII input, first export the binary ORC with the original ORCHUTIL/ORCUTL ASCII output mode; renaming a binary file is not conversion.
 
@@ -57,12 +59,12 @@ The default argument template assumes input then output. Confirm against the O2M
 
 Put SONG.MID on FreHD SD. Run [MIDIPLAY/CMD](https://github.com/royedmund/TRS-80-Model-III-Simple-Midi-Out/tree/main/MIDIPLAY) or [MIDITRAK/CMD](https://github.com/royedmund/TRS-80-Model-III-Simple-Midi-Out/tree/main/MIDITRAK), select the file, and use 19200 baud. The shared player automatically initializes GM1 and handles timing, all 16 channels and GM percussion channel 10.
 
-## Universal Pico 2 firmware — Orchestra development
+## Universal Pico 2 firmware — workstation development
 
 The experimental source is now maintained locally in [Pico2/OTG/firmware](Pico2/OTG/firmware), imported from [fb15ea4](https://github.com/royedmund/TRS-80-Model-III-Simple-Midi-Out/commit/fb15ea4dfb36bf2cbfedb22364e41ba6d1c34cd5) (v0.5.0-alpha.1). See [build and wiring](Pico2/OTG/README.md), [interface](INTERFACE.md), [roadmap](UNIFIED-MIDI.md) and [promotion policy](FIRMWARE-DEVELOPMENT.md).
 
 ```powershell
-cd TRS-80-Model-III-Orchestra-Midi
+cd TRS-80-Model-III-Workstation-Midi
 git pull --ff-only origin main
 cd Pico2\OTG\firmware
 .\Build-PicoOTG.ps1 -Target Visual -Baud 19200 -Clean

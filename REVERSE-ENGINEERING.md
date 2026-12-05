@@ -32,6 +32,8 @@ Patches: at 6453h replace DD E5 DD with C3 24 65; at 6B10h replace CD 46 6A with
 
 ## Compiled representation (inferred)
 
+These records are compiled RAM structures, not a verified on-disk ORC layout. Disk encoding and independent conversion are tracked separately in [ORC-FORMAT.md](ORC-FORMAT.md).
+
 Part header is 12 bytes: +0 next header (little-endian word), +2 part identifier, +3..+7 waveform page selections, +8 duration multiplier, +9 tempo index, +10 pointer to note records (word). The pointer can refer back to an existing note list for repeats. Header links must advance, or be zero at the end.
 
 Each record consists of duration (1..254), followed by 3, 4 or 5 pitch bytes depending on the configured stride. FFh at the duration position ends the part. Pitch 38h is rest, smaller values encode non-pitched percussion; even values above 38h are offsets into the oscillator frequency table. MIDI estimate: (pitch - 38h)/2 + 11, derived from phase increments and the Model III DAC loop. Absolute pitch is still to be checked on real hardware. Version 0.3 retains the inferred valid pitched range without the former device-specific low-note filter.

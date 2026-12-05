@@ -1,6 +1,6 @@
 # TRS-80 Z80 MIDI Workstation
 
-Orchestra native score editing remains intact; introduce a separate workstation shell first. Planned: keyboard audition, MIDI IN monitor, timestamped recording, quantization, pattern editor/arranger, MIDI export and native Orchestra playback. Start with a simple diagnostic utility to prove the transport. Do not claim complete workstation yet.
+The workstation is MIDI-first; Orchestra native score editing remains intact as a legacy compatibility path, not a runtime dependency. Introduce a separate workstation shell first. Planned: keyboard audition, MIDI IN monitor, timestamped recording, quantization, pattern editor/arranger, MIDI export and native Orchestra playback. Start with a simple diagnostic utility to prove the transport. Do not claim complete workstation yet.
 
 Design references (GPLv3, architectural inspiration only, no source copied):
 - [MIDI/80](https://github.com/lambdamikel/MIDI-80): direct keyboard scanning, profiling, recording and panic.
@@ -13,6 +13,10 @@ Hard requirements: one operational UF2, legacy file upload/visual telemetry and 
 ## MIDIWORK v0.1 — first workstation transport utility
 
 Build: `python build_workstation.py`; import MIDIWORK.CMD as MIDIWORK/CMD into LDOS. 19200 baud, use alpha.2 Visual firmware and wait for ready LED. C probes 59h, uploads a short CRC-protected embedded SMF and plays with 51h (120 then 150 BPM, long rest, FA/F8/FC). K opens legacy live mode and auditions a C major octave with A S D F G H J K. Q/BREAK exits; wait for ready LED before running again. This is a monophonic keyboard audition, not recording, held-note polyphony or a full workstation editor. MIDI IN and external clock following are pending. File upload errors require waiting for timeout; no automatic retry in this diagnostic. No physical testing yet.
+
+## File formats and legacy score compatibility
+
+Use SMF 0/1 PPQN for MIDI interchange and playback, without requiring ORC for new projects. Study original ORC disk encoding and grammar separately, then implement an independent standalone ORC-to-MIDI converter. Retain ORCHMIDI and the current O2M wrapper until the new conversion path is validated. See [ORC research plan](ORC-FORMAT.md).
 
 ## Next development increment
 Native monitor diagnostic: [alpha.3](Pico2/OTG/INPUT.md). MIDIWORK v0.1 remains unchanged. Next: direct matrix key press/release events, nonblocking serial input and native score scheduling. See [Z80 optimisation policy](Z80-OPTIMISATION.md).

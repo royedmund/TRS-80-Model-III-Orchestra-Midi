@@ -35,7 +35,7 @@ Stage 1 first implementation: [v0.5.0-alpha.1 scheduler checkpoint](Pico2/OTG/SC
 2. MIDI Clock and transport: opt-in clock master from the SMF/score tempo map, F8 at 24 PPQN using a rational accumulator, FA/FB/FC and F2 as appropriate. Correct behavior through tempo changes, long rests and stop; no mandatory clock for ordinary GM modules. Optional external clock follower only after robust input. FE private keepalive is not forwarded as MIDI Active Sensing. GM1 program/voice rules do not imply MIDI clock support in every device.
 3. USB MIDI IN: separate endpoint data toggles, bounded poll service, normal no-data/NAK must not trigger disconnect or block scheduled OUT. Distinguish timeout/NAK and genuine faults in host controller. Validate CIN, cable and message length; timestamp complete packets on receipt; queue channel messages, clock/transport and selected system events. Expose overflow diagnostics. No unrequested MIDI echo; optional explicit MIDI thru.
 4. Versioned sequencer protocol: framed length, command/type, sequence number, payload and CRC16; bounded max frame, explicit ACK/NAK, duplicate suppression, credits and error recovery. Host-poll input batches and status to avoid flooding the Model III receive UART (no hardware flow control in current wiring). Define exact opcodes and lengths with tests before publishing. Commands: capability, open/close, tempo, queue events, arm/start, stop, position, input read, buffer status, panic. ACK means accepted by Pico, not played by external synth. Lost ACK must not cause duplicate musical events. Negotiate input support independently of output. Avoid interpreting arbitrary MIDI data as transport control.
-5. Orchestra client: use negotiated mode with timestamps and credits, native note input and recording first; MIDI-to-native score conversion separately with explicit quantization, voice-count and articulation policy. Keep native live mode fallback and PC ORC-to-SMF path. Games retain immediate live path; add scheduled effects only if useful.
+5. Orchestra client: use negotiated mode with timestamps and credits, native note input and recording first; MIDI-to-native score conversion separately with explicit quantization, voice-count and articulation policy. Keep native live mode fallback and the legacy PC ORC-to-SMF path. New workstation development is MIDI-first; independent ORC conversion is a separate later utility, see [ORC format plan](ORC-FORMAT.md). Games retain immediate live path; add scheduled effects only if useful.
 6. Update MIDIPLAY/MIDITRAK only where benchmarks justify it (larger negotiated blocks, position telemetry, optional clock controls); existing clients must continue to work with new firmware. File playback remains locally scheduled on Pico, not streamed in real time over RS-232.
 
 ## Acceptance and tests
@@ -50,7 +50,7 @@ Stage 1 first implementation: [v0.5.0-alpha.1 scheduler checkpoint](Pico2/OTG/SC
 
 - [Shared interface contract](INTERFACE.md)
 - [Current hardware checkpoint](Pico2/OTG/WORKING-BASELINE.md)
-- [Orchestra project](https://github.com/royedmund/TRS-80-Model-III-Orchestra-Midi)
+- [Z80 MIDI Workstation project](https://github.com/royedmund/TRS-80-Model-III-Workstation-Midi)
 - [Star Siege](https://github.com/royedmund/TRS-80-Model-III-MIDI-Invaders)
 - [MIDI Association](https://midi.org/)
 

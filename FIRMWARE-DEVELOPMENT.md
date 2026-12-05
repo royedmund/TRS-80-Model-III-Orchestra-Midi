@@ -1,6 +1,6 @@
 # Universal firmware development and promotion policy
 
-Orchestra is the temporary authoritative development repository for the universal Pico 2 MIDI firmware. Simple MIDI OUT remains the distribution home of the established firmware and existing MIDIPLAY/MIDITRAK clients. No experimental promotion or game migration until Orchestra is stable.
+The renamed TRS-80 Model III Workstation MIDI repository (formerly Orchestra MIDI) is the temporary authoritative development repository for the universal Pico 2 MIDI firmware. Simple MIDI OUT remains the distribution home of the established firmware and existing MIDIPLAY/MIDITRAK clients. No experimental promotion or game migration until Orchestra is stable.
 
 The complete source was imported from [fb15ea4](https://github.com/royedmund/TRS-80-Model-III-Simple-Midi-Out/commit/fb15ea4dfb36bf2cbfedb22364e41ba6d1c34cd5), v0.5.0-alpha.1, including scheduler, live FIFO, error recovery and host tests. The known-working v0.2.1 hardware checkpoint remains upstream. Preserve both MIT license notices. Imported source is experimental, not a verified UF2.
 
