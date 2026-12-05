@@ -26,3 +26,6 @@ Build `python build_midirx.py` and import MIDIRX.CMD as MIDIRX/CMD in LDOS. With
 
 ## Reference instrument roles
 SC-55 is the primary and required output sound module for playback, games and workstation monitoring. Arturia MiniLab 3 replaces GAIA SH-01 as the reference input controller. Power the MiniLab separately over USB-C (5 V, supply capable of 500 mA or more); connect its DIN MIDI OUT to LEKATO MIDI IN and LEKATO MIDI OUT to SC-55 MIDI IN. Use a user MIDI preset, channel 1 initially, with hold/chord/arpeggiator off. Keep LEKATO as the sole Pico USB device; direct USB keyboard and hub support are not assumed. Validate input capture independently; selectable Soft Thru, simultaneous playback and recording remain future work. See [MIDI-native specification](MIDI-NATIVE.md#reference-hardware-and-acceptance-criteria).
+
+## Controller profile prototype
+See [MIDICFG and MiniLab/EMT10 setup](CONTROLLERS.md). Alpha.4 adds read-only USB identification, manual profile selection behind DIN, labelled incoming events and an independent output tone test. Not a hardware configuration writer; Soft Thru still pending. SC-55 remains the universal GM1 output reference.

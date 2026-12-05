@@ -261,6 +261,17 @@ static void hostByte(uint8_t b){
   return;
  }
  if(upload.phase==Upload::Idle){
+  if(b==0x5d){
+   uint8_t frame[9]={0x5d,1,0};
+   if(mounted){
+    frame[2]=1;
+    if(ready()&&cleanup==80&&!terminateSysex&&!clockStopPending)frame[2]|=2;
+    if(otg_has_input())frame[2]|=4;
+    otg_device_info(frame+3);
+   }
+   for(uint8_t v:frame)reply(v);
+   return;
+  }
   if(b==0x59){reply(0x59);return;} // explicit capability probe, single reply
   if(b==0x5a){
    if(!ready()||cleanup<80||terminateSysex||clockStopPending||!otg_has_input()){reply(0x15);return;}
@@ -292,10 +303,10 @@ int main(){
  stdio_init_all();gpio_init(PICO_DEFAULT_LED_PIN);gpio_set_dir(PICO_DEFAULT_LED_PIN,GPIO_OUT);
  sleep_ms(1000);
  #ifdef MIDI_VISUAL
- printf("PICOOTGV v0.5.0-alpha.3 scheduler/clock/input baud=%u\n",unsigned(SERIAL_BAUD));
+ printf("PICOOTGV v0.5.0-alpha.4 scheduler/clock/input/info baud=%u\n",unsigned(SERIAL_BAUD));
  activity.clear();
 #else
- printf("PICOOTG v0.5.0-alpha.3 scheduler/clock/input baud=%u\n",unsigned(SERIAL_BAUD));
+ printf("PICOOTG v0.5.0-alpha.4 scheduler/clock/input/info baud=%u\n",unsigned(SERIAL_BAUD));
 #endif
  uart_init(uart1,SERIAL_BAUD);gpio_set_function(4,GPIO_FUNC_UART);gpio_set_function(5,GPIO_FUNC_UART);
  uart_set_format(uart1,8,1,UART_PARITY_NONE);uart_set_hw_flow(uart1,false,false);uart_set_fifo_enabled(uart1,true);

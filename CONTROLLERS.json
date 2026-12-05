@@ -1,0 +1,96 @@
+{
+  "version": 1,
+  "profiles": [
+    {
+      "name": "GENERIC MIDI",
+      "usb_ids": [],
+      "cc": {
+        "1": "MODULATION",
+        "7": "VOLUME",
+        "10": "PAN",
+        "11": "EXPRESSION",
+        "64": "SUSTAIN",
+        "66": "SOSTENUTO",
+        "67": "SOFT PEDAL"
+      },
+      "programs": {}
+    },
+    {
+      "name": "MINILAB 3 / EMT10",
+      "usb_ids": [
+        "1C75:020B",
+        "1C75:220B"
+      ],
+      "cc": {
+        "1": "MODULATION UNSUPPORTED",
+        "7": "VOLUME UNSUPPORTED",
+        "10": "PAN UNSUPPORTED",
+        "11": "EXPRESSION UNSUPPORTED",
+        "64": "SUSTAIN",
+        "66": "SOSTENUTO",
+        "67": "SOFT PEDAL",
+        "71": "RESONANCE UNSUPPORTED",
+        "74": "CUTOFF UNSUPPORTED",
+        "91": "REVERB UNSUPPORTED",
+        "93": "CHORUS UNSUPPORTED",
+        "123": "ALL NOTES OFF"
+      },
+      "programs": {
+        "0": "PIANO 1",
+        "1": "PIANO 2",
+        "2": "ELEC PIANO 1",
+        "3": "ELEC PIANO 2",
+        "4": "HARPSICHORD",
+        "5": "GUITAR",
+        "6": "STRINGS",
+        "7": "BRASS",
+        "8": "CHOIR",
+        "9": "UPRIGHT BASS",
+        "10": "ELEC BASS",
+        "11": "SLAP BASS",
+        "48": "PIANO + UPRIGHT",
+        "54": "STRINGS + UPRIGHT",
+        "56": "CHOIR + UPRIGHT"
+      },
+      "mcc": {
+        "channel": 1,
+        "bank_a": [
+          0,
+          1,
+          2,
+          3,
+          4,
+          5,
+          6,
+          7
+        ],
+        "bank_b": [
+          8,
+          9,
+          10,
+          11,
+          48,
+          54,
+          56,
+          "CC123"
+        ],
+        "faders": [
+          64,
+          66,
+          67,
+          null
+        ],
+        "encoders": [
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null
+        ]
+      }
+    }
+  ]
+}

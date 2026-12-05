@@ -10,6 +10,7 @@ static uint8_t cfg[1024];
 static midi_config_t midi;
 static uint8_t toggle, in_toggle;
 static bool configured;
+static uint16_t usb_vid,usb_pid;
 static uint32_t packets, failures;
 static const uint8_t addr=1;
 static void dump(const char *label,const uint8_t *p,unsigned n){
@@ -26,7 +27,7 @@ static bool desc(uint8_t a,uint8_t type,uint8_t index,void *buf,uint16_t *n){
  return control("GET_DESCRIPTOR",a,q,buf,n);
 }
 bool otg_enumerate(void){
- configured=false;
+ configured=false;usb_vid=usb_pid=0;
  uint8_t d[18];uint16_t n=8;
  hcd_set_ep0_mps(8);
  if(!desc(0,1,0,d,&n)||n!=8||d[0]!=18||d[1]!=1)return false;
@@ -36,6 +37,7 @@ bool otg_enumerate(void){
  if(!control("SET_ADDRESS",0,sa,NULL,NULL))return false;
  sleep_ms(10);n=18;
  if(!desc(addr,1,0,d,&n)||n!=18||d[1]!=1)return false;
+ usb_vid=d[8]+256u*d[9];usb_pid=d[10]+256u*d[11];
  dump("Device descriptor",d,n);
  printf("VID=%04x PID=%04x EP0=%u configs=%u\n",d[8]+256u*d[9],d[10]+256u*d[11],mps,d[17]);
  unsigned configs=d[17];
@@ -71,3 +73,11 @@ int otg_receive(uint8_t data[64],uint16_t *actual){
 }
 uint32_t otg_packets(void){return packets;}
 uint32_t otg_failures(void){return failures;}
+
+void otg_device_info(uint8_t out[6]){
+ for(unsigned i=0;i<6;++i)out[i]=0;
+ if(!configured)return;
+ out[0]=(uint8_t)usb_vid;out[1]=(uint8_t)(usb_vid>>8);
+ out[2]=(uint8_t)usb_pid;out[3]=(uint8_t)(usb_pid>>8);
+ out[4]=midi.in_ep;out[5]=midi.out_ep;
+}
