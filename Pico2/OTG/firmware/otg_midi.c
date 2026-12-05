@@ -11,6 +11,7 @@ static midi_config_t midi;
 static uint8_t toggle, in_toggle;
 static bool configured;
 static uint16_t usb_vid,usb_pid;
+static uint8_t sound_cable=0,display_cable=255,input_cable=0;
 static uint32_t packets, failures;
 static const uint8_t addr=1;
 static void dump(const char *label,const uint8_t *p,unsigned n){
@@ -27,7 +28,7 @@ static bool desc(uint8_t a,uint8_t type,uint8_t index,void *buf,uint16_t *n){
  return control("GET_DESCRIPTOR",a,q,buf,n);
 }
 bool otg_enumerate(void){
- configured=false;usb_vid=usb_pid=0;
+ configured=false;usb_vid=usb_pid=0;sound_cable=input_cable=0;display_cable=255;
  uint8_t d[18];uint16_t n=8;
  hcd_set_ep0_mps(8);
  if(!desc(0,1,0,d,&n)||n!=8||d[0]!=18||d[1]!=1)return false;
@@ -51,24 +52,47 @@ bool otg_enumerate(void){
   printf("MIDI interface=%u OUT=%02x mps=%u cables=%u IN=%02x mps=%u cables=%u\n",midi.interface,midi.out_ep,midi.out_mps,midi.out_cables,midi.in_ep,midi.in_mps,midi.in_cables);
   uint8_t sc[]={0,9,midi.config,0,0,0,0,0};
   if(!control("SET_CONFIGURATION",addr,sc,NULL,NULL))return false;
-  toggle=in_toggle=0;configured=true;return true;
+  toggle=in_toggle=0;configured=true;
+  if(otg_is_minilab()){sound_cable=input_cable=255;printf("MiniLab: routes disabled until explicitly selected\n");}
+  return true;
  }
  printf("No supported MIDI 1.0 bulk OUT interface\n");return false;
 }
-bool otg_send(uint8_t cin,uint8_t a,uint8_t b,uint8_t c,bool verbose){
- uint8_t p[]={cin,a,b,c};uint16_t n=0;uint8_t before=toggle;
+bool otg_is_minilab(void){return configured&&usb_vid==0x1c75&&(usb_pid==0x020b||usb_pid==0x220b);}
+void otg_routes(uint8_t out[5]){
+ out[0]=configured?midi.in_cables:0;out[1]=configured?midi.out_cables:0;
+ out[2]=sound_cable;out[3]=display_cable;out[4]=input_cable;
+}
+bool otg_sound_ready(void){return configured&&sound_cable<midi.out_cables;}
+bool otg_set_route(uint8_t op,uint8_t cable){
+ if(!otg_is_minilab())return false;
+ if(op==5&&cable<midi.out_cables&&cable!=display_cable&&display_cable<midi.out_cables){sound_cable=cable;return true;}
+ if(op==6&&cable<midi.in_cables){input_cable=cable;return true;}
+ if(op<=4&&cable<midi.out_cables&&cable!=sound_cable){display_cable=cable;return true;}
+ return false;
+}
+bool otg_send_cable(uint8_t cable,uint8_t cin,uint8_t a,uint8_t b,uint8_t c,bool verbose){
+ if(!configured||cable>=midi.out_cables||cin>15)return false;
+ uint8_t p[]={(uint8_t)((cable<<4)|cin),a,b,c};uint16_t n=0;uint8_t before=toggle;
  hcd_result_t r=hcd_midi_packet(addr,midi.out_ep,&toggle,p,4,&n,100);
  if(verbose||r!=HCD_OK||n!=4)printf("OUT %02x %02x %02x %02x DATA%u -> result=%d bytes=%u next=%u SIE=%08lx\n",cin,a,b,c,before,(int)r,n,toggle,(unsigned long)hcd_status_raw());
  if(r!=HCD_OK||n!=4){++failures;return false;}++packets;return true;
 }
 
-bool otg_has_input(void){return configured&&midi.in_ep&&midi.in_mps&&midi.in_cables;}
+bool otg_send(uint8_t cin,uint8_t a,uint8_t b,uint8_t c,bool verbose){return otg_send_cable(sound_cable,cin,a,b,c,verbose);}
+bool otg_has_input(void){return configured&&midi.in_ep&&midi.in_mps&&input_cable<midi.in_cables;}
 int otg_receive(uint8_t data[64],uint16_t *actual){
  *actual=0;
  if(!otg_has_input())return -1;
  hcd_result_t r=hcd_midi_packet(addr,midi.in_ep,&in_toggle,data,midi.in_mps,actual,2);
  if(r==HCD_NO_DATA)return 0;
  if(r!=HCD_OK){++failures;printf("MIDI IN fault result=%d actual=%u SIE=%08lx\n",(int)r,*actual,(unsigned long)hcd_status_raw());return -1;}
+ // Select one logical input route and normalise its cable nibble for legacy queue.
+ if(*actual%4)return 1;
+ uint16_t keep=0;
+ for(uint16_t i=0;i<*actual;i+=4){if((data[i]>>4)!=input_cable)continue;
+  data[keep++]=data[i]&15;data[keep++]=data[i+1];data[keep++]=data[i+2];data[keep++]=data[i+3];}
+ *actual=keep;
  return 1;
 }
 uint32_t otg_packets(void){return packets;}

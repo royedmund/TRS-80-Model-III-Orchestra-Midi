@@ -12,6 +12,9 @@
 #include "scheduler.hpp"
 #include "beat_clock.hpp"
 #include "midi_input.hpp"
+#include "oled_request.hpp"
+static OledRequest oled;
+static bool oledDiscard=false;
 static InputQueue<256> inputQueue;
 static bool monitor=false;
 static uint32_t inPolls=0,inNaks=0,inPackets=0,inBytes=0,inFaults=0,inReplies=0,inReplyBytes=0;
@@ -77,6 +80,7 @@ static void resetMetrics(){
  uint32_t irq=save_and_disable_interrupts();rxPeak=(head-tail)&M;restore_interrupts(irq);
 }
 static void stop(uint8_t s){
+ if(oled.active){oled.reset();oledDiscard=true;}
  if(playing||live){
   cleanup=0;gentleCleanup=s==0x11;
   terminateSysex=terminateSysex||liveSysexOpen||(gmInit&&gmPart==1)||(have&&ev.status==0xf0&&pos>0);
@@ -101,7 +105,7 @@ static void fault(){
  printf("USB fault: use synthesizer panic if needed; unplug/replug adapter\n");
 }
 static bool packet(uint8_t cin,uint8_t a,uint8_t b=0,uint8_t c=0){
- if(!ready())return false;
+ if(!ready()||!otg_sound_ready())return false;
  // All callers gate dispatch on the pacer. The USB transaction itself
  // is still blocking in the existing HCD; no additional pacing sleep.
  const uint64_t before=time_us_64();
@@ -235,8 +239,27 @@ static void inputResponse(bool available){
  if(available)inputQueue.response(frame);else frame[0]=0x15;
  inputReply(frame,sizeof frame);
 }
+static void finishOled(){
+ const uint8_t op=oled.data[0],cable=oled.data[1];
+ if(!oled.valid()||!ready()||!otg_is_minilab()||!otg_set_route(op,cable)){
+  oled.reset();reply(0x15);return;
+ }
+ if(op>=5){oled.reset();reply(6);return;}
+ uint8_t data[52];unsigned n=oled.sysex(data);oled.reset();
+ // Idle-only bounded test. Do not interleave with sound traffic.
+ for(unsigned i=0;i<n;i+=3){
+  unsigned left=n-i;
+  if(!otg_send_cable(cable,oled_cin(left),data[i],left>1?data[i+1]:0,left>2?data[i+2]:0,false)){
+   fault();reply(0x15);return;
+  }
+  sleep_us(1000);
+ }
+ reply(6);
+}
 static void hostByte(uint8_t b){
  lastRx=time_us_64();++hostBytes;
+ if(oledDiscard)return;
+ if(oled.active){if(oled.byte(b))finishOled();return;}
  if(liveDiscard){if(b==0xf4)liveDiscard=false;return;}
  if(live){
   if(b==0xf4){liveClosing=true;return;}
@@ -255,6 +278,7 @@ static void hostByte(uint8_t b){
   return;
  }
  if(!playing&&upload.phase==Upload::Idle&&b==0x58){
+  if(!otg_sound_ready()){liveDiscard=true;status=0x15;return;}
   // Accept new events into the queue; service outstanding cleanup first.
   resetMetrics();liveMidi.reset();live=true;liveClosing=false;
   status=ready()?0x10:0x15;lastRx=time_us_64();return;
@@ -273,6 +297,15 @@ static void hostByte(uint8_t b){
   return;
  }
  if(upload.phase==Upload::Idle){
+  if(b==0x5e){
+   uint8_t frame[8]={0x5e,1,0,0,0,255,255,255};
+   if(ready()&&otg_is_minilab()){frame[2]=1;otg_routes(frame+3);}
+   inputReply(frame,sizeof frame);return;
+  }
+  if(b==0x5f){
+   if(!ready()||!otg_is_minilab()||cleanup<80||terminateSysex||clockStopPending){reply(0x15);return;}
+   oled.start();reply(6);return;
+  }
   if(b==0x5d){
    uint8_t frame[9]={0x5d,1,0};
    if(mounted){
@@ -295,12 +328,12 @@ static void hostByte(uint8_t b){
   if(b==0x3f){reply(status);return;}
   if(b==0x18){reply(0x12);return;}
   if(b==0xa5){++handshakes;
-   if(!ready()||cleanup<80||terminateSysex||clockStopPending){reply(0x15);printf("UART1 A5 -> 15 (USB not ready)\n");return;}
+   if(!ready()||!otg_sound_ready()||cleanup<80||terminateSysex||clockStopPending){reply(0x15);printf("UART1 A5 -> 15 (USB not ready)\n");return;}
    printf("UART1 A5 -> 06 (upload handshake)\n");
   }
  }
  if(upload.phase==Upload::Ready&&(b==0x50||b==0x51)){
-  if(ready()&&cleanup==80&&!clockStopPending&&smf.validate(arena,upload.size)){
+  if(ready()&&otg_sound_ready()&&cleanup==80&&!clockStopPending&&smf.validate(arena,upload.size)){
    timeline={};timeline.ppqn=uint32_t(smf.ppqn)*24;resetMetrics();pos=0;gmPart=0;
    clockOut=b==0x51;clockStarted=false;beatClock.begin(smf.ppqn);
    have=false;playing=gmInit=true;status=0x10;lastRx=time_us_64();
@@ -316,10 +349,10 @@ int main(){
  stdio_init_all();gpio_init(PICO_DEFAULT_LED_PIN);gpio_set_dir(PICO_DEFAULT_LED_PIN,GPIO_OUT);
  sleep_ms(1000);
  #ifdef MIDI_VISUAL
- printf("PICOOTGV v0.5.0-alpha.5 scheduler/clock/input/paced-info baud=%u\n",unsigned(SERIAL_BAUD));
+ printf("PICOOTGV v0.5.0-alpha.6 scheduler/clock/input/oled baud=%u\n",unsigned(SERIAL_BAUD));
  activity.clear();
 #else
- printf("PICOOTG v0.5.0-alpha.5 scheduler/clock/input/paced-info baud=%u\n",unsigned(SERIAL_BAUD));
+ printf("PICOOTG v0.5.0-alpha.6 scheduler/clock/input/oled baud=%u\n",unsigned(SERIAL_BAUD));
 #endif
  uart_init(uart1,SERIAL_BAUD);gpio_set_function(4,GPIO_FUNC_UART);gpio_set_function(5,GPIO_FUNC_UART);
  uart_set_format(uart1,8,1,UART_PARITY_NONE);uart_set_hw_flow(uart1,false,false);uart_set_fifo_enabled(uart1,true);
@@ -353,6 +386,8 @@ int main(){
   for(unsigned i=0;i<32;++i){int b=readHost();if(b<0)break;hostByte(uint8_t(b));}
   now=time_us_64();
   if((playing||upload.phase!=Upload::Idle)&&now-lastRx>3000000)stop(0x17);
+  if(oled.active&&now-lastRx>3000000){oled.reset();oledDiscard=true;}
+  if(oledDiscard&&now-lastRx>10000000)oledDiscard=false;
   if(liveDiscard&&now-lastRx>10000000)liveDiscard=false;
   if(live&&now-lastRx>10000000){stop(0x17);liveDiscard=false;}
   // One paced packet per pass; serial commands can run between transfers.
