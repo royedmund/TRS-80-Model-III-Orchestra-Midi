@@ -45,8 +45,13 @@ struct ScoreEditor {
   return rewind();
  }
  bool program(int delta){
-  if(!active()||(delta!=1&&delta!=-1)||(selected.status&0xf0)!=0xc0||!selected.data)return false;
+  if(!active()||(delta!=1&&delta!=-1)||(selected.status&0xf0)!=0xc0||(selected.status&15)==9||!selected.data)return false;
   int v=int(selected.a)+delta;if(v<0||v>127)return false;
   buf[selected.data-buf]=uint8_t(v);selected.a=uint8_t(v);return true;
+ }
+ bool velocity(int delta){
+  if(!active()||(delta!=8&&delta!=-8)||(selected.status&0xf0)!=0x90||!selected.b||!selected.data)return false;
+  int v=int(selected.b)+delta;if(v<1)v=1;if(v>127)v=127;
+  buf[selected.data-buf+1]=uint8_t(v);selected.b=uint8_t(v);return true;
  }
 };

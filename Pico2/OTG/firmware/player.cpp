@@ -508,6 +508,7 @@ static void hostByte(uint8_t b){
   if(b==0x78||b==0x79){reply(scoreEditor.program(b==0x78?1:-1)?6:0x15);return;}
   if(b==0x7a){const bool ok=scoreEditor.active()&&recorder.adopt(scoreEditor.size);if(ok)scoreEditor.discard();reply(ok?6:0x15);return;}
   if(b==0x7b){scoreEditor.discard();reply(6);return;}
+  if(b==0x7c||b==0x7d){reply(scoreEditor.velocity(b==0x7c?8:-8)?6:0x15);return;}
   if(b==0x6f){reply(0x6f);return;}
   if(b==0x6b){const bool ok=openDuplex(ThruPolicy::GM1);if(ok){scoreEditor.discard();recorder.start(inputEpoch);recordClosing=false;printf("RECORD START GM1\n");}reply(ok?6:0x15);return;}
   if(b==0x6d){uint8_t frame[4];recorder.info(frame);inputReply(frame,sizeof frame);return;}

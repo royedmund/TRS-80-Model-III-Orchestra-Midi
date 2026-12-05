@@ -1,4 +1,4 @@
-; MIDIWORK v0.3 integrated workstation, Model III / LDOS / FreHD.
+; MIDIWORK v0.4 integrated workstation, Model III / LDOS / FreHD.
 ; Player imported from our MIT Simple-Midi-Out MIDIPLAY at 5a81d46c.
 ; Duplex and recording from same repository checkpoint a579916.
 ORG 6000h
@@ -28,6 +28,10 @@ work_key:
  JP Z,work_record
  CP 69
  JP Z,work_edit
+ CP 79
+ JP Z,work_score
+ CP 87
+ JP Z,work_resave
  JP work_key
 work_play:
  XOR A
@@ -44,6 +48,8 @@ work_monitor:
  JP du_start
 work_record:
  CALL work_release
+ XOR A
+ LD (score_exported),A
  ; reset shared save path from editor STEP to TAKE
  LD HL,re_filename+2
  LD (HL),84
@@ -57,6 +63,24 @@ work_record:
 work_edit:
  CALL work_release
  JP ed_start
+work_score:
+ LD A,2
+ LD (graph_mode),A
+ CALL work_release
+ JP PL_START
+work_resave:
+ CALL work_release
+ LD (RE_SAVEDSP),SP
+ XOR A
+ OUT (0E8h),A
+ LD A,0FFh
+ OUT (0E9h),A
+ LD A,6Fh
+ OUT (0EAh),A
+ XOR A
+ LD (RE_FILEOPEN),A
+ LD (RE_SDACTIVE),A
+ JP score_resave
 work_release:
  LD A,(3840h)
  AND 4
@@ -69,7 +93,7 @@ work_exit:
  LD SP,(worksp)
  JP 402Dh
 worksp: DW 0
-work_banner: DB 84,82,83,45,56,48,32,90,56,48,32,77,73,68,73,32,87,79,82,75,83,84,65,84,73,79,78,32,86,48,46,51,13,13,80,32,32,80,76,65,89,32,77,73,68,73,32,70,82,79,77,32,70,82,69,72,68,32,83,68,13,71,32,32,71,82,65,80,72,73,67,65,76,32,78,79,84,69,45,82,65,78,71,69,32,80,76,65,89,69,82,13,77,32,32,77,73,68,73,32,77,79,78,73,84,79,82,32,47,32,71,77,49,32,84,72,82,85,13,82,32,32,82,69,67,79,82,68,32,71,77,49,32,84,79,32,70,82,69,72,68,32,83,68,13,69,32,32,83,84,69,80,32,77,69,76,79,68,89,32,69,68,73,84,79,82,13,81,32,32,69,88,73,84,32,84,79,32,76,68,79,83,13,13,49,57,50,48,48,32,66,65,85,68,32,45,32,80,73,67,79,32,50,32,65,76,80,72,65,46,49,52,13,0
+work_banner: DB 84,82,83,45,56,48,32,90,56,48,32,77,73,68,73,32,87,79,82,75,83,84,65,84,73,79,78,32,86,48,46,52,13,13,80,32,32,80,76,65,89,32,77,73,68,73,32,70,82,79,77,32,70,82,69,72,68,32,83,68,13,71,32,32,71,82,65,80,72,73,67,65,76,32,78,79,84,69,45,82,65,78,71,69,32,80,76,65,89,69,82,13,77,32,32,77,73,68,73,32,77,79,78,73,84,79,82,32,47,32,71,77,49,32,84,72,82,85,13,82,32,32,82,69,67,79,82,68,32,71,77,49,32,84,79,32,70,82,69,72,68,32,83,68,13,69,32,32,78,69,87,32,83,84,69,80,32,77,69,76,79,68,89,13,79,32,32,79,82,67,72,69,83,84,82,65,32,77,73,68,73,32,83,67,79,82,69,32,69,68,73,84,79,82,13,87,32,32,82,69,84,82,89,32,76,65,83,84,32,82,65,77,32,70,73,76,69,32,83,65,86,69,13,81,32,32,69,88,73,84,32,84,79,32,76,68,79,83,13,13,49,57,50,48,48,32,66,65,85,68,32,45,32,80,73,67,79,32,50,32,65,76,80,72,65,46,49,53,13,0
 
 ; ===== Integrated player =====
 PL_START: 
@@ -127,11 +151,29 @@ OUT (0EAH),A
 LD A,(graph_mode)
 OR A
 JP Z,graph_probe_done
+CP 2
+JP Z,score_probe
 LD A,70h
 CALL PL_SEND
 CALL PL_RECV
 CP 70h
 JP NZ,PL_PROTOCOL_ERROR
+JP graph_probe_done
+score_probe:
+LD A,72h
+CALL PL_SEND
+CALL PL_RECV
+CP 72h
+JP NZ,PL_PROTOCOL_ERROR
+LD HL,(PL_M_FILESIZE+2)
+LD A,H
+OR L
+JP NZ,score_too_big
+LD HL,(PL_M_FILESIZE)
+LD DE,60001
+OR A
+SBC HL,DE
+JP NC,score_too_big
 graph_probe_done:
 LD HL,(PL_M_FILESIZE+2)
 LD A,H
@@ -248,6 +290,9 @@ SBC HL,DE
 LD (PL_M_FILESIZE+2),HL
 JP PL_BLOCK
 PL_UPLOADED: 
+LD A,(graph_mode)
+CP 2
+JP Z,score_open
 LD A,055H
 CALL PL_SEND
 CALL PL_RECV
@@ -1837,7 +1882,7 @@ RE_COUNT: DB 0
 RE_FILENAME: DB 6,47,84,65,75,69,48,49,46,77,73,68,0
 RE_BANNER: DB 13,77,73,68,73,82,69,67,32,86,48,46,50,32,45,32,70,82,69,72,68,32,83,68,32,71,77,49,32,82,69,67,79,82,68,69,82,13,82,61,82,69,67,79,82,68,32,40,82,69,80,76,65,67,69,83,32,82,65,77,32,84,65,75,69,41,32,83,61,83,65,86,69,32,76,65,83,84,32,81,61,81,85,73,84,13,0
 RE_RECORD_MSG: DB 13,82,69,67,79,82,68,73,78,71,32,45,32,83,69,76,69,67,84,32,80,65,84,67,72,32,84,72,69,78,32,80,76,65,89,13,66,82,69,65,75,32,84,79,32,83,84,79,80,32,65,78,68,32,83,65,86,69,13,0
-RE_TAKE_MSG: DB 13,83,68,32,82,79,79,84,32,84,65,75,69,32,78,85,77,66,69,82,32,40,49,45,57,41,58,32,0
+RE_TAKE_MSG: DB 13,83,68,32,82,79,79,84,32,70,73,76,69,32,78,85,77,66,69,82,32,40,49,45,57,41,58,32,0
 RE_SAVING_MSG: DB 13,83,65,86,73,78,71,32,68,73,82,69,67,84,76,89,32,84,79,32,70,82,69,72,68,32,83,68,46,46,46,13,0
 RE_VERIFY_MSG: DB 13,86,69,82,73,70,89,73,78,71,32,83,68,32,70,73,76,69,32,67,82,67,46,46,46,13,0
 RE_DONE_MSG: DB 13,83,68,32,83,65,86,69,32,86,69,82,73,70,73,69,68,58,32,0
@@ -2208,3 +2253,233 @@ graph_heights: DB 0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0
 graph_title: DB 77,73,68,73,87,79,82,75,32,86,48,46,51,32,45,32,78,79,84,69,32,82,65,78,71,69,32,65,67,84,73,86,73,84,89,13,0
 graph_footer: DB 48,32,32,32,56,32,32,32,49,54,32,32,50,52,32,32,51,50,32,32,52,48,32,32,52,56,32,32,53,54,32,32,54,52,32,32,55,50,32,32,56,48,32,32,56,56,32,32,57,54,32,32,49,48,52,32,49,49,50,32,49,50,48,32
 graph_help: DB 76,79,87,32,60,45,45,45,45,32,77,73,68,73,32,78,79,84,69,32,78,85,77,66,69,82,32,45,45,45,45,62,32,72,73,71,72,32,32,32,67,76,69,65,82,61,76,73,83,84,32,66,82,69,65,75,61,77,69,78,85,32,32,32
+
+; ===== Orchestra-inspired native MIDI event score editor =====
+; The Z80 holds one 14-byte event; the Pico holds a validated SMF.
+score_too_big:
+ LD HL,score_big_msg
+ JP PL_FINISH
+score_open:
+ LD A,73h
+ CALL PL_SEND
+ CALL PL_RECV
+ CP 6
+ JP NZ,PL_PROTOCOL_ERROR
+ CALL PL_SD_CLOSE
+ CALL WORK_RELEASE
+score_next:
+ LD A,74h
+ CALL PL_SEND
+ LD HL,score_frame
+ LD B,14
+score_recv:
+ CALL PL_RECV
+ LD (HL),A
+ INC HL
+ DJNZ score_recv
+score_show:
+ LD A,31
+ CALL RE_PUT
+ LD HL,score_title
+ CALL RE_PRINT
+ LD HL,PL_SD_FILE
+ CALL RE_PRINT
+ LD A,13
+ CALL RE_PUT
+ LD HL,score_help
+ CALL RE_PRINT
+ LD A,(score_frame)
+ CP 1
+ JP NZ,score_eof
+ LD HL,score_track_msg
+ CALL RE_PRINT
+ LD A,(score_frame+1)
+ CALL RE_HEX
+ LD HL,score_tick_msg
+ CALL RE_PRINT
+ LD HL,score_frame+9
+ LD B,8
+score_tick:
+ LD A,(HL)
+ CALL RE_HEX
+ DEC HL
+ DJNZ score_tick
+ LD HL,score_event_msg
+ CALL RE_PRINT
+ LD HL,score_frame+10
+ LD B,3
+score_event:
+ LD A,(HL)
+ CALL RE_HEX
+ LD A,32
+ CALL RE_PUT
+ INC HL
+ DJNZ score_event
+ LD A,13
+ CALL RE_PUT
+ JP score_wait
+score_eof:
+ LD HL,score_eof_msg
+ CALL RE_PRINT
+score_wait:
+ CALL WORK_RELEASE
+score_key:
+ CALL 002Bh
+ CP 1
+ JP Z,score_quit
+ AND 0DFh
+ CP 81
+ JP Z,score_quit
+ CP 78
+ JP Z,score_next
+ CP 84
+ JP Z,score_top
+ CP 65
+ JP Z,score_up
+ CP 90
+ JP Z,score_down
+ CP 73
+ JP Z,score_pc_up
+ CP 85
+ JP Z,score_pc_down
+ CP 86
+ JP Z,score_vel_up
+ CP 66
+ JP Z,score_vel_down
+ CP 87
+ JP Z,score_write
+ JP score_key
+score_top:
+ LD A,75h
+ JP score_rewind_cmd
+score_up:
+ LD A,76h
+ JP score_rewind_cmd
+score_down:
+ LD A,77h
+score_rewind_cmd:
+ CALL PL_SEND
+ CALL PL_RECV
+ CP 6
+ JP NZ,score_rewind_reject
+ JP score_next
+score_rewind_reject:
+ LD HL,score_reject_msg
+ CALL RE_PRINT
+ CALL WORK_RELEASE
+ CALL score_ack_key
+ JP score_next
+score_pc_up:
+ LD A,78h
+ JP score_edit_cmd
+score_pc_down:
+ LD A,79h
+ JP score_edit_cmd
+score_vel_up:
+ LD A,7Ch
+ JP score_edit_cmd
+score_vel_down:
+ LD A,7Dh
+score_edit_cmd:
+ LD (score_op),A
+ CALL PL_SEND
+ CALL PL_RECV
+ CP 6
+ JP NZ,score_rejected
+ LD A,(score_op)
+ CP 78h
+ JP Z,score_inc_pc
+ CP 79h
+ JP Z,score_dec_pc
+ LD A,(score_op)
+ CP 7Ch
+ LD A,(score_frame+12)
+ JP NZ,score_dec_vel
+ ADD A,8
+ CP 128
+ JP C,score_store_vel
+ LD A,127
+ JP score_store_vel
+score_dec_vel:
+ SUB 8
+ JP C,score_min_vel
+ OR A
+ JP NZ,score_store_vel
+score_min_vel:
+ LD A,1
+score_store_vel:
+ LD (score_frame+12),A
+ JP score_show
+score_inc_pc:
+ LD A,(score_frame+11)
+ INC A
+ JP score_store_pc
+score_dec_pc:
+ LD A,(score_frame+11)
+ DEC A
+score_store_pc:
+ LD (score_frame+11),A
+ JP score_show
+score_rejected:
+ LD HL,score_reject_msg
+ CALL RE_PRINT
+ CALL WORK_RELEASE
+ CALL score_ack_key
+ JP score_show
+score_ack_key:
+ CALL 002Bh
+ OR A
+ JP Z,score_ack_key
+ RET
+score_quit:
+ LD A,7Bh
+ CALL PL_SEND
+ CALL PL_RECV
+ JP WORK_MENU
+score_write:
+ LD A,7Ah
+ CALL PL_SEND
+ CALL PL_RECV
+ CP 6
+ JP NZ,score_rejected
+ LD A,1
+ LD (score_exported),A
+ LD (RE_SAVEDSP),SP
+ XOR A
+ LD (RE_FILEOPEN),A
+ LD (RE_SDACTIVE),A
+score_resave:
+ LD HL,RE_FILENAME+2
+ LD A,(score_exported)
+ OR A
+ JP Z,score_take_path
+ LD (HL),69
+ INC HL
+ LD (HL),68
+ INC HL
+ LD (HL),73
+ INC HL
+ LD (HL),84
+ JP score_do_save
+score_take_path:
+ LD (HL),84
+ INC HL
+ LD (HL),65
+ INC HL
+ LD (HL),75
+ INC HL
+ LD (HL),69
+score_do_save:
+ CALL WORK_RELEASE
+ JP RE_SAVE_TAKE
+score_exported: DB 0
+score_op: DB 0
+score_frame: DB 0,0,0,0,0,0,0,0,0,0,0,0,0,0
+score_title: DB 79,82,67,72,69,83,84,82,65,32,77,73,68,73,32,45,32,69,86,69,78,84,32,83,67,79,82,69,13,0
+score_help: DB 78,32,78,69,88,84,32,32,84,32,84,79,80,32,32,65,47,90,32,84,82,65,78,83,80,79,83,69,32,65,76,76,32,43,49,47,45,49,13,73,47,85,32,80,82,79,71,82,65,77,32,43,47,45,32,32,86,47,66,32,78,79,84,69,32,86,69,76,79,67,73,84,89,32,43,47,45,56,13,87,32,87,82,73,84,69,32,78,69,87,32,77,73,68,32,32,81,32,68,73,83,67,65,82,68,32,82,65,77,32,69,68,73,84,13,13,72,69,88,32,86,65,76,85,69,83,32,45,32,84,82,65,67,75,32,48,48,32,66,65,83,69,68,13,0
+score_track_msg: DB 84,82,65,67,75,32,0
+score_tick_msg: DB 32,32,84,73,67,75,32,0
+score_event_msg: DB 13,83,84,65,84,85,83,32,68,65,84,65,49,32,68,65,84,65,50,58,32,0
+score_eof_msg: DB 69,78,68,32,47,32,78,79,32,69,86,69,78,84,32,45,32,84,32,84,79,80,44,32,87,32,87,82,73,84,69,44,32,81,32,77,69,78,85,13,0
+score_reject_msg: DB 13,73,78,86,65,76,73,68,32,79,80,69,82,65,84,73,79,78,32,79,82,32,76,73,77,73,84,46,32,80,82,69,83,83,32,75,69,89,46,13,0
+score_big_msg: DB 13,83,67,79,82,69,32,69,68,73,84,32,76,73,77,73,84,32,54,48,48,48,48,32,66,89,84,69,83,32,45,32,85,83,69,32,80,32,84,79,32,80,76,65,89,46,13,0

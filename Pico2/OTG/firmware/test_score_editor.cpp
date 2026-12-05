@@ -11,12 +11,12 @@ int main(){
               {0,0x99,36,100,0x83,0x60,0x89,36,0,0,0xff,0x2f,0}});
  auto orig=b;ScoreEditor e;assert(e.begin(b.data(),b.size()));uint8_t f[14];
  e.next(f);assert(f[0]==1&&f[1]==0&&f[10]==0xc0&&f[11]==7&&f[13]==1);
- assert(e.program(1));e.next(f);assert(f[10]==0x90&&f[11]==60&&f[12]==100);assert(!e.program(1));
+ assert(e.program(1));e.next(f);assert(f[10]==0x90&&f[11]==60&&f[12]==100);assert(!e.program(1));assert(e.velocity(8));assert(e.velocity(-8));
  assert(e.transpose(1));assert(e.rewind());
  e.next(f);assert(f[11]==8);e.next(f);assert(f[11]==61);
  e.next(f);assert(f[1]==1&&f[10]==0x99&&f[11]==36);
  e.next(f);assert(f[2]==0xe0&&f[3]==1&&f[10]==0x90&&f[11]==61&&f[12]==0);
- e.next(f);assert(f[10]==0xa0&&f[11]==61);
+ assert(!e.velocity(8));e.next(f);assert(f[10]==0xa0&&f[11]==61);
  e.next(f);assert(f[10]==0x89&&f[11]==36);e.next(f);assert(f[0]==0);
  assert(e.transpose(-1));assert(e.rewind());e.next(f);assert(e.program(-1));assert(b==orig);
  Recorder rec(b.data());assert(rec.adopt(b.size()));uint8_t info[4],block[16];rec.info(info);assert((unsigned(info[1])*256+info[0])==b.size());unsigned pos=0;while(pos<b.size()){rec.block(block);for(auto v:block){if(pos==b.size())break;assert(v==orig[pos++]);}}
