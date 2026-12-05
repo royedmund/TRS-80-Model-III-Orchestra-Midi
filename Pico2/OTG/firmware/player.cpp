@@ -424,6 +424,16 @@ static void rangeReplyService(){
  reply(rangeFrame[rangePos++]);rangeAt=time_us_64()+1500;
 }
 #endif
+static bool startSmf(unsigned size,bool clock){
+ if(!ready()||!otg_sound_ready()||cleanup!=80||terminateSysex||clockStopPending||!smf.validate(arena,size))return false;
+ timeline={};timeline.ppqn=uint32_t(smf.ppqn)*24;resetMetrics();pos=0;gmPart=0;
+ clockOut=clock;clockStarted=false;beatClock.begin(smf.ppqn);
+ have=false;playing=gmInit=true;status=0x10;lastRx=time_us_64();
+#ifdef MIDI_VISUAL
+ activity.clear();
+#endif
+ return true;
+}
 static void hostByte(uint8_t b){
  lastRx=time_us_64();++hostBytes;
  #ifdef MIDI_VISUAL
@@ -502,13 +512,19 @@ static void hostByte(uint8_t b){
  }
  if(upload.phase==Upload::Idle){
   if(b==0x72){reply(0x72);return;}
+  if(b==0x7e){reply(scoreEditor.active()&&smf.validate(arena,scoreEditor.size)?6:0x15);return;}
+  if(b==0x7f){reply(scoreEditor.active()&&startSmf(scoreEditor.size,false)?0x10:0x15);return;}
+  if(b==0x80){reply(scoreEditor.active()&&recorder.adopt(scoreEditor.size)?6:0x15);return;}
+  if(b==0x81){reply(0x81);return;}
+  if(b==0x82){uint8_t frame[14];scoreEditor.previous(frame);inputReply(frame,sizeof frame);return;}
+  if(b==0x83){uint8_t frame[14];scoreEditor.bottom(frame);inputReply(frame,sizeof frame);return;}
   if(b==0x74){uint8_t frame[14];scoreEditor.next(frame);inputReply(frame,sizeof frame);return;}
   if(b==0x75){reply(scoreEditor.rewind()?6:0x15);return;}
-  if(b==0x76||b==0x77){reply(scoreEditor.transpose(b==0x76?1:-1)?6:0x15);return;}
-  if(b==0x78||b==0x79){reply(scoreEditor.program(b==0x78?1:-1)?6:0x15);return;}
+  if(b==0x76||b==0x77){bool ok=scoreEditor.transpose(b==0x76?1:-1);if(ok)recorder.invalidate();reply(ok?6:0x15);return;}
+  if(b==0x78||b==0x79){bool ok=scoreEditor.program(b==0x78?1:-1);if(ok)recorder.invalidate();reply(ok?6:0x15);return;}
   if(b==0x7a){const bool ok=scoreEditor.active()&&recorder.adopt(scoreEditor.size);if(ok)scoreEditor.discard();reply(ok?6:0x15);return;}
   if(b==0x7b){scoreEditor.discard();reply(6);return;}
-  if(b==0x7c||b==0x7d){reply(scoreEditor.velocity(b==0x7c?8:-8)?6:0x15);return;}
+  if(b==0x7c||b==0x7d){bool ok=scoreEditor.velocity(b==0x7c?8:-8);if(ok)recorder.invalidate();reply(ok?6:0x15);return;}
   if(b==0x6f){reply(0x6f);return;}
   if(b==0x6b){const bool ok=openDuplex(ThruPolicy::GM1);if(ok){scoreEditor.discard();recorder.start(inputEpoch);recordClosing=false;printf("RECORD START GM1\n");}reply(ok?6:0x15);return;}
   if(b==0x6d){uint8_t frame[4];recorder.info(frame);inputReply(frame,sizeof frame);return;}
@@ -557,14 +573,7 @@ static void hostByte(uint8_t b){
   }
  }
  if(upload.phase==Upload::Ready&&(b==0x50||b==0x51)){
-  if(ready()&&otg_sound_ready()&&cleanup==80&&!clockStopPending&&smf.validate(arena,upload.size)){
-   timeline={};timeline.ppqn=uint32_t(smf.ppqn)*24;resetMetrics();pos=0;gmPart=0;
-   clockOut=b==0x51;clockStarted=false;beatClock.begin(smf.ppqn);
-   have=false;playing=gmInit=true;status=0x10;lastRx=time_us_64();
-#ifdef MIDI_VISUAL
-   activity.clear();
-#endif
-  }else{upload.reset();status=0x15;}
+  if(!startSmf(upload.size,b==0x51)){upload.reset();status=0x15;}
   reply(status);return;
  }
  uint8_t r=upload.byte(b);if(r)reply(r);
@@ -573,10 +582,10 @@ int main(){
  stdio_init_all();gpio_init(PICO_DEFAULT_LED_PIN);gpio_set_dir(PICO_DEFAULT_LED_PIN,GPIO_OUT);
  sleep_ms(1000);
  #ifdef MIDI_VISUAL
- printf("PICOOTGV v0.5.0-alpha.15 scheduler/clock/gm-record/range/score baud=%u\n",unsigned(SERIAL_BAUD));
+ printf("PICOOTGV v0.5.0-alpha.16 scheduler/clock/gm-record/range/composer baud=%u\n",unsigned(SERIAL_BAUD));
  activity.clear();
 #else
- printf("PICOOTG v0.5.0-alpha.15 scheduler/clock/gm-record/range/score baud=%u\n",unsigned(SERIAL_BAUD));
+ printf("PICOOTG v0.5.0-alpha.16 scheduler/clock/gm-record/range/composer baud=%u\n",unsigned(SERIAL_BAUD));
 #endif
  uart_init(uart1,SERIAL_BAUD);gpio_set_function(4,GPIO_FUNC_UART);gpio_set_function(5,GPIO_FUNC_UART);
  uart_set_format(uart1,8,1,UART_PARITY_NONE);uart_set_hw_flow(uart1,false,false);uart_set_fifo_enabled(uart1,true);

@@ -5,25 +5,35 @@
 struct ScoreEditor {
  static constexpr unsigned Cap=60000;
  uint8_t* buf=nullptr;unsigned size=0;
- Smf cursor;Smf::Event selected{};
+ Smf cursor;Smf::Event selected{};unsigned index=0;bool eof=false;
  bool active()const{return size!=0;}
- void discard(){size=0;buf=nullptr;selected={};}
+ void discard(){size=0;buf=nullptr;selected={};index=0;eof=false;}
  bool begin(uint8_t* p,unsigned n){
   discard();if(n<14||n>Cap||!cursor.validate(p,n))return false;
   buf=p;size=n;return true;
  }
- bool rewind(){selected={};return active()&&cursor.open(buf,size);}
+ bool rewind(){selected={};index=0;eof=false;return active()&&cursor.open(buf,size);}
  void next(uint8_t (&frame)[14]){
   std::memset(frame,0,sizeof frame);selected={};
   if(!active()){frame[0]=2;return;}
   Smf::Event e;int rc;
   while((rc=cursor.next(e))>0){
    if(e.status>=0xf0)continue;
-   selected=e;frame[0]=1;frame[1]=e.track;
+   selected=e;++index;eof=false;frame[0]=1;frame[1]=e.track;
    for(unsigned i=0;i<8;++i)frame[2+i]=uint8_t(e.tick>>(8*i));
    frame[10]=e.status;frame[11]=e.a;frame[12]=e.b;frame[13]=e.n;return;
   }
-  if(rc<0)frame[0]=2;
+  eof=true;if(rc<0)frame[0]=2;
+ }
+ void previous(uint8_t (&frame)[14]){
+  unsigned target=index>1&&!eof?index-1:index?index:1;
+  if(!rewind()){std::memset(frame,0,sizeof frame);frame[0]=2;return;}
+  do{next(frame);}while(frame[0]==1&&index<target);
+ }
+ void bottom(uint8_t (&frame)[14]){
+  if(!rewind()){std::memset(frame,0,sizeof frame);frame[0]=2;return;}
+  do{next(frame);}while(frame[0]==1);
+  previous(frame);
  }
  // Preserve timing, running status, track layout, note pairs and all
  // other data. Channel 10 drum note numbers are not transposed.

@@ -18,6 +18,7 @@ int main(){
  e.next(f);assert(f[2]==0xe0&&f[3]==1&&f[10]==0x90&&f[11]==61&&f[12]==0);
  assert(!e.velocity(8));e.next(f);assert(f[10]==0xa0&&f[11]==61);
  e.next(f);assert(f[10]==0x89&&f[11]==36);e.next(f);assert(f[0]==0);
+ e.previous(f);assert(f[0]==1&&f[10]==0x89);e.previous(f);assert(f[10]==0xa0);e.bottom(f);assert(f[10]==0x89);assert(e.rewind());e.previous(f);assert(f[10]==0xc0);e.previous(f);assert(f[10]==0xc0);
  assert(e.transpose(-1));assert(e.rewind());e.next(f);assert(e.program(-1));assert(b==orig);
  Recorder rec(b.data());assert(rec.adopt(b.size()));uint8_t info[4],block[16];rec.info(info);assert((unsigned(info[1])*256+info[0])==b.size());unsigned pos=0;while(pos<b.size()){rec.block(block);for(auto v:block){if(pos==b.size())break;assert(v==orig[pos++]);}}
  auto edge=file({{0,0x90,60,80,0,0x90,127,80,0,0xff,0x2f,0}});auto before=edge;assert(e.begin(edge.data(),edge.size()));assert(!e.transpose(1)&&edge==before);

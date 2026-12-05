@@ -1,10 +1,12 @@
-; MIDIWORK v0.4 integrated workstation, Model III / LDOS / FreHD.
+; MIDIWORK v0.5 integrated workstation, Model III / LDOS / FreHD.
 ; Player imported from our MIT Simple-Midi-Out MIDIPLAY at 5a81d46c.
 ; Duplex and recording from same repository checkpoint a579916.
 ORG 6000h
 start:
  LD (worksp),SP
 work_menu:
+ XOR A
+ LD (composer_save),A
  LD SP,(worksp)
  CALL work_release
  LD A,31
@@ -64,6 +66,29 @@ work_edit:
  CALL work_release
  JP ed_start
 work_score:
+ CALL work_release
+ LD (PL_SAVEDSP),SP
+ XOR A
+ LD (PL_OPENED),A
+ LD (PL_SD_PORT_ACTIVE),A
+ LD (PL_RETURN_FLAG),A
+ LD (PL_NATIVE_PLAYING),A
+ OUT (0E8h),A
+ LD A,0FFh
+ OUT (0E9h),A
+ LD A,6Fh
+ OUT (0EAh),A
+ LD A,81h
+ CALL PL_SEND
+ CALL PL_RECV
+ CP 81h
+ JP NZ,PL_PROTOCOL_ERROR
+ JP composer_menu
+composer_read:
+ LD HL,composer_confirm
+ CALL RE_PRINT
+ CALL composer_yes
+ JP NZ,composer_menu
  LD A,2
  LD (graph_mode),A
  CALL work_release
@@ -93,7 +118,7 @@ work_exit:
  LD SP,(worksp)
  JP 402Dh
 worksp: DW 0
-work_banner: DB 84,82,83,45,56,48,32,90,56,48,32,77,73,68,73,32,87,79,82,75,83,84,65,84,73,79,78,32,86,48,46,52,13,13,80,32,32,80,76,65,89,32,77,73,68,73,32,70,82,79,77,32,70,82,69,72,68,32,83,68,13,71,32,32,71,82,65,80,72,73,67,65,76,32,78,79,84,69,45,82,65,78,71,69,32,80,76,65,89,69,82,13,77,32,32,77,73,68,73,32,77,79,78,73,84,79,82,32,47,32,71,77,49,32,84,72,82,85,13,82,32,32,82,69,67,79,82,68,32,71,77,49,32,84,79,32,70,82,69,72,68,32,83,68,13,69,32,32,78,69,87,32,83,84,69,80,32,77,69,76,79,68,89,13,79,32,32,79,82,67,72,69,83,84,82,65,32,77,73,68,73,32,83,67,79,82,69,32,69,68,73,84,79,82,13,87,32,32,82,69,84,82,89,32,76,65,83,84,32,82,65,77,32,70,73,76,69,32,83,65,86,69,13,81,32,32,69,88,73,84,32,84,79,32,76,68,79,83,13,13,49,57,50,48,48,32,66,65,85,68,32,45,32,80,73,67,79,32,50,32,65,76,80,72,65,46,49,53,13,0
+work_banner: DB 84,82,83,45,56,48,32,90,56,48,32,77,73,68,73,32,87,79,82,75,83,84,65,84,73,79,78,32,86,48,46,53,13,13,79,32,32,79,82,67,72,69,83,84,82,65,32,77,73,68,73,32,45,32,67,79,77,80,79,83,69,82,39,83,32,69,68,73,84,73,79,78,13,80,32,32,80,76,65,89,32,77,73,68,73,32,70,82,79,77,32,70,82,69,72,68,32,83,68,13,71,32,32,71,82,65,80,72,73,67,65,76,32,78,79,84,69,45,82,65,78,71,69,32,80,76,65,89,69,82,13,77,32,32,77,73,68,73,32,77,79,78,73,84,79,82,32,47,32,71,77,49,32,84,72,82,85,13,82,32,32,82,69,67,79,82,68,32,71,77,49,32,84,79,32,70,82,69,72,68,32,83,68,13,69,32,32,78,69,87,32,83,84,69,80,32,77,69,76,79,68,89,13,87,32,32,82,69,84,82,89,32,76,65,83,84,32,82,65,77,32,70,73,76,69,32,83,65,86,69,13,81,32,32,69,88,73,84,32,84,79,32,76,68,79,83,13,13,49,57,50,48,48,32,66,65,85,68,32,45,32,80,73,67,79,32,50,32,65,76,80,72,65,46,49,54,13,0
 
 ; ===== Integrated player =====
 PL_START: 
@@ -1865,7 +1890,13 @@ LD HL,RE_RETRY_MSG
 CALL RE_PRINT
 RE_EXIT: 
 LD SP,(RE_SAVEDSP)
-JP WORK_RETURN
+LD A,(composer_save)
+OR A
+JP Z,WORK_RETURN
+XOR A
+LD (composer_save),A
+CALL composer_ack
+JP composer_menu
 RE_SAVEDSP: DW 0
 RE_FILEOPEN: DB 0
 RE_SDACTIVE: DB 0
@@ -2266,9 +2297,16 @@ score_open:
  CP 6
  JP NZ,PL_PROTOCOL_ERROR
  CALL PL_SD_CLOSE
- CALL WORK_RELEASE
+ JP composer_menu
 score_next:
  LD A,74h
+ JP score_fetch
+score_prev:
+ LD A,82h
+ JP score_fetch
+score_last:
+ LD A,83h
+score_fetch:
  CALL PL_SEND
  LD HL,score_frame
  LD B,14
@@ -2332,6 +2370,12 @@ score_key:
  JP Z,score_quit
  CP 78
  JP Z,score_next
+ CP 76
+ JP Z,score_prev
+ CP 68
+ JP Z,score_last
+ CP 80
+ JP Z,composer_play
  CP 84
  JP Z,score_top
  CP 65
@@ -2432,18 +2476,16 @@ score_ack_key:
  JP Z,score_ack_key
  RET
 score_quit:
- LD A,7Bh
- CALL PL_SEND
- CALL PL_RECV
- JP WORK_MENU
+ JP composer_menu
 score_write:
- LD A,7Ah
+ LD A,80h
  CALL PL_SEND
  CALL PL_RECV
  CP 6
  JP NZ,score_rejected
  LD A,1
  LD (score_exported),A
+ LD (composer_save),A
  LD (RE_SAVEDSP),SP
  XOR A
  LD (RE_FILEOPEN),A
@@ -2476,10 +2518,192 @@ score_exported: DB 0
 score_op: DB 0
 score_frame: DB 0,0,0,0,0,0,0,0,0,0,0,0,0,0
 score_title: DB 79,82,67,72,69,83,84,82,65,32,77,73,68,73,32,45,32,69,86,69,78,84,32,83,67,79,82,69,13,0
-score_help: DB 78,32,78,69,88,84,32,32,84,32,84,79,80,32,32,65,47,90,32,84,82,65,78,83,80,79,83,69,32,65,76,76,32,43,49,47,45,49,13,73,47,85,32,80,82,79,71,82,65,77,32,43,47,45,32,32,86,47,66,32,78,79,84,69,32,86,69,76,79,67,73,84,89,32,43,47,45,56,13,87,32,87,82,73,84,69,32,78,69,87,32,77,73,68,32,32,81,32,68,73,83,67,65,82,68,32,82,65,77,32,69,68,73,84,13,13,72,69,88,32,86,65,76,85,69,83,32,45,32,84,82,65,67,75,32,48,48,32,66,65,83,69,68,13,0
+score_help: DB 78,32,78,69,88,84,32,76,32,80,82,69,86,32,84,32,84,79,80,32,68,32,69,78,68,32,65,47,90,32,84,82,65,78,83,80,79,83,69,32,43,47,45,49,13,73,47,85,32,80,82,79,71,82,65,77,32,43,47,45,32,86,47,66,32,78,79,84,69,32,86,69,76,79,67,73,84,89,32,43,47,45,56,13,80,32,80,76,65,89,32,87,32,87,82,73,84,69,32,81,32,67,79,77,77,65,78,68,32,77,79,68,69,13,72,69,88,32,86,65,76,85,69,83,32,45,32,84,82,65,67,75,32,48,48,32,66,65,83,69,68,13,0
 score_track_msg: DB 84,82,65,67,75,32,0
 score_tick_msg: DB 32,32,84,73,67,75,32,0
 score_event_msg: DB 13,83,84,65,84,85,83,32,68,65,84,65,49,32,68,65,84,65,50,58,32,0
 score_eof_msg: DB 69,78,68,32,47,32,78,79,32,69,86,69,78,84,32,45,32,84,32,84,79,80,44,32,87,32,87,82,73,84,69,44,32,81,32,77,69,78,85,13,0
 score_reject_msg: DB 13,73,78,86,65,76,73,68,32,79,80,69,82,65,84,73,79,78,32,79,82,32,76,73,77,73,84,46,32,80,82,69,83,83,32,75,69,89,46,13,0
 score_big_msg: DB 13,83,67,79,82,69,32,69,68,73,84,32,76,73,77,73,84,32,54,48,48,48,48,32,66,89,84,69,83,32,45,32,85,83,69,32,80,32,84,79,32,80,76,65,89,46,13,0
+
+; ===== Orchestra command mode, 64x16 =====
+composer_menu:
+ LD SP,(worksp)
+ LD (PL_SAVEDSP),SP
+ CALL PL_CLEARBREAK
+ CALL WORK_RELEASE
+ LD A,31
+ CALL RE_PUT
+ LD HL,composer_banner
+ CALL RE_PRINT
+ XOR A
+ LD (composer_cmd),A
+ LD (composer_len),A
+composer_key:
+ CALL 002Bh
+ CP 1
+ JP Z,composer_discard
+ CP 13
+ JP Z,composer_execute
+ CP 31
+ JP Z,composer_menu
+ AND 0DFh
+ CP 65
+ JP C,composer_key
+ CP 91
+ JP NC,composer_key
+ LD C,A
+ LD A,(composer_len)
+ CP 12
+ JP NC,composer_key
+ OR A
+ JP NZ,composer_echo
+ LD A,C
+ LD (composer_cmd),A
+composer_echo:
+ LD A,(composer_len)
+ INC A
+ LD (composer_len),A
+ LD A,C
+ CALL RE_PUT
+ JP composer_key
+composer_execute:
+ CALL WORK_RELEASE
+ LD A,(composer_cmd)
+ CP 82
+ JP Z,composer_read
+ CP 68
+ JP Z,composer_read
+ CP 69
+ JP Z,score_top
+ CP 84
+ JP Z,score_top
+ CP 66
+ JP Z,score_last
+ CP 83
+ JP Z,composer_validate
+ CP 80
+ JP Z,composer_play
+ CP 87
+ JP Z,score_write
+ CP 78
+ JP Z,composer_new
+ CP 81
+ JP Z,composer_discard
+ JP composer_menu
+composer_new:
+ ; New step composition uses local editor; existing loaded score is discarded.
+ LD HL,composer_confirm
+ CALL RE_PRINT
+ CALL composer_yes
+ JP NZ,composer_menu
+ LD A,7Bh
+ CALL PL_SEND
+ CALL PL_RECV
+ LD HL,ed_steps
+ LD B,16
+ XOR A
+composer_clear:
+ LD (HL),A
+ INC HL
+ DJNZ composer_clear
+ LD (ed_index),A
+ LD (ed_program),A
+ JP ED_START
+composer_discard:
+ LD HL,composer_confirm
+ CALL RE_PRINT
+ CALL composer_yes
+ JP NZ,composer_menu
+ LD A,7Bh
+ CALL PL_SEND
+ CALL PL_RECV
+ JP WORK_MENU
+composer_yes:
+ CALL WORK_RELEASE
+composer_yes_key:
+ CALL 002Bh
+ OR A
+ JP Z,composer_yes_key
+ AND 0DFh
+ CP 89
+ RET
+composer_validate:
+ LD A,7Eh
+ CALL PL_SEND
+ CALL PL_RECV
+ CP 6
+ JP NZ,composer_failed
+ LD HL,composer_valid
+ JP composer_result
+composer_play:
+ CALL WORK_RELEASE
+ CALL PL_CLEARBREAK
+ LD A,7Fh
+ CALL PL_SEND
+ CALL PL_RECV
+ CP 10h
+ JP NZ,composer_failed
+ LD HL,composer_playmsg
+ CALL RE_PRINT
+composer_poll:
+ LD A,(3840h)
+ AND 4
+ JP NZ,composer_stop
+ LD A,(3810h)
+ AND 1
+ JP NZ,composer_stop
+ LD A,3Fh
+ CALL PL_SEND
+ CALL PL_RECV
+ CP 10h
+ JP NZ,composer_ended
+ LD A,(4288h)
+ LD C,A
+ LD DE,0
+composer_delay:
+ LD A,(3840h)
+ AND 4
+ JP NZ,composer_stop
+ LD A,(4288h)
+ SUB C
+ CP 5
+ JP NC,composer_poll
+ DEC DE
+ LD A,D
+ OR E
+ JP NZ,composer_delay
+ JP composer_poll
+composer_stop:
+ LD A,18h
+ CALL PL_SEND
+ CALL PL_RECV
+composer_ended:
+ LD C,A
+ LD HL,composer_endmsg
+ CALL RE_PRINT
+ LD A,C
+ CALL RE_HEX
+ JP composer_wait
+composer_failed:
+ LD HL,composer_failmsg
+composer_result:
+ CALL RE_PRINT
+composer_wait:
+ CALL composer_ack
+ JP composer_menu
+composer_ack:
+ CALL WORK_RELEASE
+ LD HL,work_return_msg
+ CALL RE_PRINT
+ CALL score_ack_key
+ RET
+composer_save: DB 0
+composer_cmd: DB 0
+composer_len: DB 0
+composer_banner: DB 79,82,67,72,69,83,84,82,65,32,77,73,68,73,32,45,32,83,80,69,67,73,65,76,32,67,79,77,80,79,83,69,82,39,83,32,69,68,73,84,73,79,78,13,13,82,69,65,68,32,47,32,68,73,82,32,32,32,32,32,76,79,65,68,32,77,73,68,73,32,70,82,79,77,32,70,82,69,72,68,32,83,68,13,69,68,73,84,32,47,32,84,79,80,32,32,32,32,32,69,68,73,84,32,69,86,69,78,84,83,32,70,82,79,77,32,83,84,65,82,84,13,66,79,84,84,79,77,32,32,32,32,32,32,32,32,32,76,65,83,84,32,69,86,69,78,84,13,83,67,79,82,69,32,32,32,32,32,32,32,32,32,32,86,65,76,73,68,65,84,69,32,67,85,82,82,69,78,84,32,77,73,68,73,13,80,76,65,89,32,32,32,32,32,32,32,32,32,32,32,65,85,68,73,84,73,79,78,32,67,85,82,82,69,78,84,32,77,73,68,73,13,87,82,73,84,69,32,32,32,32,32,32,32,32,32,32,83,65,86,69,32,78,69,87,32,77,73,68,73,32,67,79,80,89,13,78,69,87,32,32,32,32,32,32,32,32,32,32,32,32,78,69,87,32,83,84,69,80,32,77,69,76,79,68,89,13,81,85,73,84,32,32,32,32,32,32,32,32,32,32,32,68,73,83,67,65,82,68,32,65,78,68,32,82,69,84,85,82,78,13,13,84,89,80,69,32,67,79,77,77,65,78,68,32,40,79,82,32,70,73,82,83,84,32,76,69,84,84,69,82,41,44,32,69,78,84,69,82,13,67,79,77,77,65,78,68,62,32,0
+composer_confirm: DB 13,68,73,83,67,65,82,68,32,82,65,77,32,83,67,79,82,69,63,32,89,47,78,32,0
+composer_valid: DB 13,83,67,79,82,69,32,79,75,32,45,32,86,65,76,73,68,32,83,84,65,78,68,65,82,68,32,77,73,68,73,32,70,73,76,69,13,0
+composer_playmsg: DB 13,80,76,65,89,73,78,71,32,82,65,77,32,83,67,79,82,69,32,45,32,66,82,69,65,75,32,79,82,32,48,32,84,79,32,83,84,79,80,13,0
+composer_endmsg: DB 13,80,76,65,89,32,83,84,65,84,85,83,32,40,49,49,32,68,79,78,69,44,32,49,50,32,83,84,79,80,41,58,32,0
+composer_failmsg: DB 13,78,79,32,86,65,76,73,68,32,83,67,79,82,69,32,79,82,32,77,73,68,73,32,68,69,86,73,67,69,32,78,79,84,32,82,69,65,68,89,13,0
