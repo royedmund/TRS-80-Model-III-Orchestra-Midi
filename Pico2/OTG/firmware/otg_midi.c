@@ -79,6 +79,19 @@ bool otg_send_cable(uint8_t cable,uint8_t cin,uint8_t a,uint8_t b,uint8_t c,bool
  if(r!=HCD_OK||n!=4){++failures;return false;}++packets;return true;
 }
 
+bool otg_send_batch(uint8_t cable,const uint8_t *data,uint16_t count){
+ if(!otg_is_minilab()||cable>=midi.out_cables||!data||!count||count%4||count>midi.out_mps)return false;
+ uint8_t wire[64];
+ for(unsigned i=0;i<count;++i){
+  if(i%4==0&&(data[i]>>4)!=cable)return false;
+  wire[i]=data[i];
+ }
+ uint16_t n=0;
+ hcd_result_t r=hcd_midi_packet(addr,midi.out_ep,&toggle,wire,count,&n,100);
+ printf("OLED USB OUT cable=%u bytes=%u actual=%u result=%d SIE=%08lx\n",cable,count,n,(int)r,(unsigned long)hcd_status_raw());
+ if(r!=HCD_OK||n!=count){++failures;return false;}
+ ++packets;return true;
+}
 bool otg_send(uint8_t cin,uint8_t a,uint8_t b,uint8_t c,bool verbose){return otg_send_cable(sound_cable,cin,a,b,c,verbose);}
 bool otg_has_input(void){return configured&&midi.in_ep&&midi.in_mps&&input_cable<midi.in_cables;}
 int otg_receive(uint8_t data[64],uint16_t *actual){

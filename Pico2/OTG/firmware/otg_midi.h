@@ -9,6 +9,7 @@ bool otg_is_minilab(void);
 void otg_routes(uint8_t out[5]);
 bool otg_sound_ready(void);
 bool otg_set_route(uint8_t op,uint8_t cable);
+bool otg_send_batch(uint8_t cable,const uint8_t *data,uint16_t count);
 bool otg_send_cable(uint8_t cable,uint8_t cin,uint8_t a,uint8_t b,uint8_t c,bool verbose);
 bool otg_send(uint8_t cin,uint8_t a,uint8_t b,uint8_t c,bool verbose);
 // IN: 1 successful packet, 0 confirmed NAK, -1 fault.

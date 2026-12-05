@@ -2,7 +2,7 @@
 from pathlib import Path
 from build import asm,record,parse_cmd
 ROOT=Path(__file__).resolve().parent
-DEMO=[(0,"TRS-80 MIDI","EMT-10"),(64,"VOICE","PIANO 1"),(127,"SUSTAIN","ON"),(100,"VOICE","PIANO 1"),(0,"",""),(0,"",""),(0,"",""),(0,"","")]
+DEMO=[(0,"TRS-80","EMT-10"),(64,"VOICE","PIANO 1"),(127,"SUSTAIN","ON"),(100,"VOICE","PIANO 1"),(0,"",""),(0,"",""),(0,"",""),(0,"","")]
 def request(op,cable):
     if not 0<=op<len(DEMO) or not 0<=cable<=15:raise ValueError("Invalid test")
     val,a,b=DEMO[op]

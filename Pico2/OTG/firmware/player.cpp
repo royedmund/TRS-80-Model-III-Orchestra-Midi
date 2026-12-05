@@ -239,6 +239,14 @@ static void inputResponse(bool available){
  if(available)inputQueue.response(frame);else frame[0]=0x15;
  inputReply(frame,sizeof frame);
 }
+static bool oledSend(uint8_t cable,const uint8_t*data,unsigned n){
+ uint8_t wire[64];const unsigned count=oled_packetize(cable,data,n,wire);
+ if(!count)return false;
+ printf("OLED TX cable=%u:",unsigned(cable));
+ for(unsigned i=0;i<n;++i)printf(" %02x",unsigned(data[i]));
+ printf("\n");
+ return otg_send_batch(cable,wire,count);
+}
 static void finishOled(){
  const uint8_t op=oled.data[0],cable=oled.data[1];
  if(!oled.valid()||!ready()||!otg_is_minilab()||!otg_set_route(op,cable)){
@@ -246,14 +254,18 @@ static void finishOled(){
  }
  if(op==5||op==6){oled.reset();reply(6);return;}
  uint8_t data[52];unsigned n=oled.sysex(data);oled.reset();
- // Idle-only bounded test. Do not interleave with sound traffic.
- for(unsigned i=0;i<n;i+=3){
-  unsigned left=n-i;
-  if(!otg_send_cable(cable,oled_cin(left),data[i],left>1?data[i+1]:0,left>2?data[i+2]:0,false)){
-   fault();reply(0x15);return;
-  }
-  sleep_us(1000);
+ // Idle-only, reproduce the Windows-verified sequence. No synth traffic.
+ bool ok=n!=0;
+ if(ok&&op==4){
+  ok=oledSend(cable,oled_identity,sizeof oled_identity);
+  if(ok)sleep_ms(500);
  }
+ if(ok)ok=oledSend(cable,data,n);
+ if(ok&&op==4){
+  sleep_ms(500);
+  ok=oledSend(cable,oled_program,sizeof oled_program);
+ }
+ if(!ok){fault();reply(0x15);return;}
  reply(6);
 }
 static void hostByte(uint8_t b){
@@ -349,10 +361,10 @@ int main(){
  stdio_init_all();gpio_init(PICO_DEFAULT_LED_PIN);gpio_set_dir(PICO_DEFAULT_LED_PIN,GPIO_OUT);
  sleep_ms(1000);
  #ifdef MIDI_VISUAL
- printf("PICOOTGV v0.5.0-alpha.6 scheduler/clock/input/oled baud=%u\n",unsigned(SERIAL_BAUD));
+ printf("PICOOTGV v0.5.0-alpha.7 scheduler/clock/input/oled-ableton baud=%u\n",unsigned(SERIAL_BAUD));
  activity.clear();
 #else
- printf("PICOOTG v0.5.0-alpha.6 scheduler/clock/input/oled baud=%u\n",unsigned(SERIAL_BAUD));
+ printf("PICOOTG v0.5.0-alpha.7 scheduler/clock/input/oled-ableton baud=%u\n",unsigned(SERIAL_BAUD));
 #endif
  uart_init(uart1,SERIAL_BAUD);gpio_set_function(4,GPIO_FUNC_UART);gpio_set_function(5,GPIO_FUNC_UART);
  uart_set_format(uart1,8,1,UART_PARITY_NONE);uart_set_hw_flow(uart1,false,false);uart_set_fifo_enabled(uart1,true);
