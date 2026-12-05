@@ -33,5 +33,5 @@ See [MIDICFG and MiniLab/EMT10 setup](CONTROLLERS.md). Alpha.4 adds read-only US
 ## MIDIDUP v0.1
 Generic simultaneous USB MIDI input/host output and opt-in Soft Thru checkpoint: [DUPLEX.md](DUPLEX.md). Not yet a recorder or sequencer.
 
-## MIDIREC v0.1
-First GM1 recorder with SMF0 export to LDOS: [RECORDING.md](RECORDING.md). Experimental, no multitrack or editing yet.
+## MIDIREC v0.2
+First GM1 recorder with SMF0 direct save to FreHD FAT SD: [RECORDING.md](RECORDING.md). Experimental, no multitrack or editing yet.
