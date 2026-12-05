@@ -1,4 +1,4 @@
-; MIDIWORK v0.5 integrated workstation, Model III / LDOS / FreHD.
+; MIDIWORK v0.6 integrated workstation, Model III / LDOS / FreHD.
 ; Player imported from our MIT Simple-Midi-Out MIDIPLAY at 5a81d46c.
 ; Duplex and recording from same repository checkpoint a579916.
 ORG 6000h
@@ -24,6 +24,8 @@ work_key:
  JP Z,work_play
  CP 71
  JP Z,work_graph
+ CP 65
+ JP Z,work_along
  CP 77
  JP Z,work_monitor
  CP 82
@@ -45,6 +47,11 @@ work_graph:
  LD (graph_mode),A
  CALL work_release
  JP pl_start
+work_along:
+ LD A,3
+ LD (graph_mode),A
+ CALL work_release
+ JP PL_START
 work_monitor:
  CALL work_release
  JP du_start
@@ -118,7 +125,7 @@ work_exit:
  LD SP,(worksp)
  JP 402Dh
 worksp: DW 0
-work_banner: DB 84,82,83,45,56,48,32,90,56,48,32,77,73,68,73,32,87,79,82,75,83,84,65,84,73,79,78,32,86,48,46,53,13,13,79,32,32,79,82,67,72,69,83,84,82,65,32,77,73,68,73,32,45,32,67,79,77,80,79,83,69,82,39,83,32,69,68,73,84,73,79,78,13,80,32,32,80,76,65,89,32,77,73,68,73,32,70,82,79,77,32,70,82,69,72,68,32,83,68,13,71,32,32,71,82,65,80,72,73,67,65,76,32,78,79,84,69,45,82,65,78,71,69,32,80,76,65,89,69,82,13,77,32,32,77,73,68,73,32,77,79,78,73,84,79,82,32,47,32,71,77,49,32,84,72,82,85,13,82,32,32,82,69,67,79,82,68,32,71,77,49,32,84,79,32,70,82,69,72,68,32,83,68,13,69,32,32,78,69,87,32,83,84,69,80,32,77,69,76,79,68,89,13,87,32,32,82,69,84,82,89,32,76,65,83,84,32,82,65,77,32,70,73,76,69,32,83,65,86,69,13,81,32,32,69,88,73,84,32,84,79,32,76,68,79,83,13,13,49,57,50,48,48,32,66,65,85,68,32,45,32,80,73,67,79,32,50,32,65,76,80,72,65,46,49,54,13,0
+work_banner: DB 84,82,83,45,56,48,32,90,56,48,32,77,73,68,73,32,87,79,82,75,83,84,65,84,73,79,78,32,86,48,46,54,13,13,79,32,32,79,82,67,72,69,83,84,82,65,32,77,73,68,73,32,45,32,67,79,77,80,79,83,69,82,39,83,32,69,68,73,84,73,79,78,13,80,32,32,80,76,65,89,32,77,73,68,73,32,70,82,79,77,32,70,82,69,72,68,32,83,68,13,71,32,32,71,82,65,80,72,73,67,65,76,32,78,79,84,69,45,82,65,78,71,69,32,80,76,65,89,69,82,13,65,32,32,80,76,65,89,32,65,76,79,78,71,32,45,32,76,73,86,69,32,71,77,49,32,73,78,83,84,82,85,77,69,78,84,13,77,32,32,77,73,68,73,32,77,79,78,73,84,79,82,32,47,32,71,77,49,32,84,72,82,85,13,82,32,32,82,69,67,79,82,68,32,71,77,49,32,84,79,32,70,82,69,72,68,32,83,68,13,69,32,32,78,69,87,32,83,84,69,80,32,77,69,76,79,68,89,13,87,32,32,82,69,84,82,89,32,76,65,83,84,32,82,65,77,32,70,73,76,69,32,83,65,86,69,13,81,32,32,69,88,73,84,32,84,79,32,76,68,79,83,13,13,49,57,50,48,48,32,66,65,85,68,32,45,32,80,73,67,79,32,50,32,65,76,80,72,65,46,49,55,13,0
 
 ; ===== Integrated player =====
 PL_START: 
@@ -178,6 +185,8 @@ OR A
 JP Z,graph_probe_done
 CP 2
 JP Z,score_probe
+CP 3
+JP Z,along_probe
 LD A,70h
 CALL PL_SEND
 CALL PL_RECV
@@ -199,6 +208,13 @@ LD DE,60001
 OR A
 SBC HL,DE
 JP NC,score_too_big
+JP graph_probe_done
+along_probe:
+LD A,84h
+CALL PL_SEND
+CALL PL_RECV
+CP 84h
+JP NZ,PL_PROTOCOL_ERROR
 graph_probe_done:
 LD HL,(PL_M_FILESIZE+2)
 LD A,H
@@ -318,6 +334,8 @@ PL_UPLOADED:
 LD A,(graph_mode)
 CP 2
 JP Z,score_open
+CP 3
+JP Z,along_open
 LD A,055H
 CALL PL_SEND
 CALL PL_RECV
@@ -377,8 +395,8 @@ CALL PL_PRINT
 PL_PLAY_POLL: 
 CALL PL_CHECKBREAK
 LD A,(graph_mode)
-OR A
-JP Z,graph_plain_poll
+CP 1
+JP NZ,graph_plain_poll
 CALL graph_poll
 JP graph_poll_done
 graph_plain_poll:
@@ -427,7 +445,16 @@ JP PL_PLAY_RETURN
 PL_PLAY_SUCCESS: 
 LD HL,PL_DONE_MSG
 PL_PLAY_RETURN: 
+PUSH HL
+LD A,(graph_mode)
+CP 3
+POP HL
+JP Z,along_return
 LD A,1
+LD (PL_RETURN_FLAG),A
+JP PL_FINISH
+along_return:
+XOR A
 LD (PL_RETURN_FLAG),A
 JP PL_FINISH
 PL_ACK: 
@@ -2707,3 +2734,161 @@ composer_valid: DB 13,83,67,79,82,69,32,79,75,32,45,32,86,65,76,73,68,32,83,84,6
 composer_playmsg: DB 13,80,76,65,89,73,78,71,32,82,65,77,32,83,67,79,82,69,32,45,32,66,82,69,65,75,32,79,82,32,48,32,84,79,32,83,84,79,80,13,0
 composer_endmsg: DB 13,80,76,65,89,32,83,84,65,84,85,83,32,40,49,49,32,68,79,78,69,44,32,49,50,32,83,84,79,80,41,58,32,0
 composer_failmsg: DB 13,78,79,32,86,65,76,73,68,32,83,67,79,82,69,32,79,82,32,77,73,68,73,32,68,69,86,73,67,69,32,78,79,84,32,82,69,65,68,89,13,0
+
+; ===== Play Along =====
+along_open:
+ CALL PL_SD_CLOSE
+ LD A,85h
+ CALL PL_SEND
+ CALL PL_RECV
+ LD B,A
+ CALL PL_RECV
+ LD (along_mask),A
+ CALL PL_RECV
+ LD (along_mask+1),A
+ LD A,B
+ CP 6
+ JP NZ,PL_PROTOCOL_ERROR
+ LD A,31
+ CALL RE_PUT
+ LD HL,along_title
+ CALL RE_PRINT
+ LD HL,PL_SD_FILE
+ CALL RE_PRINT
+ LD HL,along_mask_msg
+ CALL RE_PRINT
+ LD A,(along_mask+1)
+ CALL RE_HEX
+ LD A,(along_mask)
+ CALL RE_HEX
+ LD HL,along_channel_msg
+ CALL RE_PRINT
+along_channel:
+ CALL along_key
+ CP 13
+ JP Z,along_auto
+ CALL along_hex
+ JP C,along_channel
+ CP 9
+ JP Z,along_channel
+ JP along_store_channel
+along_auto:
+ LD A,255
+along_store_channel:
+ LD (along_dest),A
+ LD HL,along_program_msg
+ CALL RE_PRINT
+along_program:
+ CALL along_key
+ CP 13
+ JP Z,along_piano
+ CALL along_hex
+ JP C,along_program
+ CP 8
+ JP NC,along_program
+ ADD A,A
+ ADD A,A
+ ADD A,A
+ ADD A,A
+ LD (along_pc),A
+along_low:
+ CALL along_key
+ CALL along_hex
+ JP C,along_low
+ LD B,A
+ LD A,(along_pc)
+ OR B
+ JP along_store_pc
+along_piano:
+ XOR A
+along_store_pc:
+ LD (along_pc),A
+ LD HL,along_source_msg
+ CALL RE_PRINT
+ LD A,86h
+ CALL PL_SEND
+ CALL PL_ACK
+ CALL PL_CRC_RESET
+ LD HL,along_dest
+ LD B,3
+along_send:
+ LD A,(HL)
+ CALL PL_SEND_CRC
+ INC HL
+ DJNZ along_send
+ CALL PL_CRC_SEND
+ CALL PL_RECV
+ CP 10h
+ JP NZ,along_reject
+ LD A,1
+ LD (PL_NATIVE_PLAYING),A
+ LD HL,along_playing
+ CALL RE_PRINT
+ JP PL_PLAY_POLL
+along_reject:
+ LD HL,along_fail
+ JP PL_FINISH
+along_key:
+ CALL WORK_RELEASE
+ LD A,(4288h)
+ LD (along_tick),A
+along_wait_key:
+ CALL 002Bh
+ CP 1
+ JP Z,along_cancel
+ OR A
+ RET NZ
+ LD A,(along_tick)
+ LD C,A
+ LD A,(4288h)
+ SUB C
+ CP 40
+ JP C,along_wait_key
+ LD A,55h
+ CALL PL_SEND
+ CALL PL_RECV
+ SUB 128
+ JP C,PL_PROTOCOL_ERROR
+ CP 101
+ JP NC,PL_PROTOCOL_ERROR
+ LD A,(4288h)
+ LD (along_tick),A
+ JP along_wait_key
+along_cancel:
+ LD A,18h
+ CALL PL_SEND
+ CALL PL_RECV
+ LD HL,PL_STOP_MSG
+ JP PL_FINISH
+along_hex:
+ CP 48
+ JP C,along_bad_hex
+ CP 58
+ JP C,along_digit
+ AND 0DFh
+ CP 65
+ JP C,along_bad_hex
+ CP 71
+ JP NC,along_bad_hex
+ SUB 55
+ OR A
+ RET
+along_digit:
+ SUB 48
+ OR A
+ RET
+along_bad_hex:
+ SCF
+ RET
+along_dest: DB 255
+along_pc: DB 0
+along_src: DB 0
+along_mask: DW 0
+along_tick: DB 0
+along_title: DB 80,76,65,89,32,65,76,79,78,71,32,45,32,71,77,49,32,76,73,86,69,32,65,67,67,79,77,80,65,78,73,77,69,78,84,13,0
+along_mask_msg: DB 13,66,65,67,75,73,78,71,32,67,72,65,78,78,69,76,32,77,65,83,75,32,40,72,69,88,41,58,32,0
+along_channel_msg: DB 13,69,78,84,69,82,61,65,85,84,79,32,85,78,85,83,69,68,32,67,72,65,78,78,69,76,13,79,82,32,48,45,70,32,61,32,76,73,86,69,32,67,72,65,78,78,69,76,32,40,77,85,84,69,83,32,84,72,65,84,32,66,65,67,75,73,78,71,32,67,72,65,78,78,69,76,41,13,48,61,67,72,49,32,70,61,67,72,49,54,59,32,57,61,68,82,85,77,83,32,78,79,84,32,65,76,76,79,87,69,68,13,67,72,65,78,78,69,76,63,32,0
+along_program_msg: DB 13,71,77,32,80,82,79,71,82,65,77,32,72,69,88,32,48,48,45,55,70,32,40,69,78,84,69,82,61,71,82,65,78,68,32,80,73,65,78,79,41,13,48,52,61,69,46,80,73,65,78,79,32,49,48,61,79,82,71,65,78,32,49,56,61,71,85,73,84,65,82,32,51,48,61,83,84,82,73,78,71,83,13,80,82,79,71,82,65,77,63,32,0
+along_source_msg: DB 13,75,69,89,66,79,65,82,68,32,73,78,80,85,84,32,67,72,49,59,32,80,65,84,67,72,32,70,73,88,69,68,32,66,89,32,87,79,82,75,83,84,65,84,73,79,78,13,0
+along_playing: DB 13,80,76,65,89,32,65,76,79,78,71,32,65,67,84,73,86,69,32,45,32,66,82,69,65,75,32,84,79,32,83,84,79,80,13,0
+along_fail: DB 13,78,79,32,70,82,69,69,32,67,72,65,78,78,69,76,32,47,32,73,78,80,85,84,32,78,79,84,32,82,69,65,68,89,32,47,32,73,78,86,65,76,73,68,32,77,73,68,73,13,82,69,84,82,89,32,87,73,84,72,32,65,32,83,80,69,67,73,70,73,67,32,77,69,76,79,68,73,67,32,67,72,65,78,78,69,76,13,0

@@ -1,5 +1,5 @@
-# MIDIWORK v0.5 — integrated 48 KB Model III workstation
-One CMD (load 6000h–83A7h, 9128 bytes RAM) with player, duplex, recorder and first step melody editor, based on existing clients. No external CMD launches, no new Pico protocol, alpha.15 Visual 19200. Source sections are namespaced for initial consolidation; shared routine deduplication later. Standalone diagnostic sources retained as regression fixtures. Stable Simple-Midi-Out unchanged. Visual telemetry remains firmware-compatible, but MIDITRAK no longer an active Workstation client.
+# MIDIWORK v0.6 — integrated 48 KB Model III workstation
+One CMD (load 6000h–8711h, 10002 bytes RAM) with player, duplex, recorder and first step melody editor, based on existing clients. No external CMD launches, no new Pico protocol, alpha.15 Visual 19200. Source sections are namespaced for initial consolidation; shared routine deduplication later. Standalone diagnostic sources retained as regression fixtures. Stable Simple-Midi-Out unchanged. Visual telemetry remains firmware-compatible, but MIDITRAK no longer an active Workstation client.
 
 ## Controls
 P: existing FreHD browser and native SMF upload/play. CLEAR back to browser; BREAK back to workstation. M: existing monitor, T transparent, G GM1 Thru, B test tone; BREAK closes. R: existing recorder R/S/Q, save TAKE01.MID–TAKE09.MID in SD root. E: 16-beat step melody editor; A S D F G H J K notes C4–C5, X rest; N/P cursor, I/U program +/- (0–127, hex), V save STEP01.MID–STEP09.MID; Q/BREAK main menu. Step editor creates new SMF0, 120 BPM, 480 PPQN, channel 1, velocity 80, full quarter-note gate; rest encoded as zero-velocity note on/off. One editable RAM pattern persists across menu visits, no arbitrary existing MIDI import/edit, polyphony, timeline or undo yet. Use P to audition saved pattern; no overwrite. Both save paths use FreHD create-new and length/CRC readback verification. For failed editor save the pattern remains in RAM; use another slot. For recorder save failure, retry S before new recording or playback. First bench test on backed-up SD. 
@@ -14,3 +14,6 @@ O opens the first Orchestra-inspired MIDI event editor. W in the main menu retri
 
 ## Composer mode v0.5
 O opens [Orchestra MIDI Composer](COMPOSER.md), requires alpha.16. Previous O controls above are historical. New build is experimental.
+
+## Play Along (A)
+[Play Along](PLAY-ALONG.md) requires alpha.17; free accompaniment with GM1 keyboard input, reserved live MIDI channel and fixed selected program. Prior modes unchanged.

@@ -45,3 +45,5 @@ MIDIWORK v0.3 adds optional note-range graphics using alpha.14 Visual; standard 
 [MIDIWORK v0.4](ORCHESTRA-MIDI.md) introduces editing of existing SMF files, with no ORC dependency. The original manual informs the future command/status interface, musical score editing and cursor audition.
 
 [Composer v0.5](COMPOSER.md) implements command mode, repeated RAM preview and safe MIDI export; further score-editing features planned.
+
+MIDIWORK v0.6 / alpha.17: [Play Along](PLAY-ALONG.md), dedicated live channel and concurrent backing scheduling.

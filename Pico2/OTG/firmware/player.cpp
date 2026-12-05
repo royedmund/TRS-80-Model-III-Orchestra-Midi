@@ -15,6 +15,7 @@
 #include "duplex.hpp"
 #include "recorder.hpp"
 #include "score_editor.hpp"
+#include "play_along.hpp"
 #include "oled_request.hpp"
 #include "emt_profile.hpp"
 #include <cstring>
@@ -67,6 +68,15 @@ static uint8_t arena[FileCap];
 static Upload upload(arena);
 static Recorder recorder(arena);
 static ScoreEditor scoreEditor;
+static PlayAlong along;
+static TimingStats alongTiming;
+static bool alongReport=false,alongTurn=true;
+static unsigned alongSetup=0,alongConfigPos=0;
+static uint8_t alongConfig[5];
+static uint16_t alongMask=0;
+static bool alongSelecting=false;
+static uint64_t alongPollAt=0;
+static uint32_t alongFiltered=0;
 static bool recordClosing=false;
 static Smf smf;
 static SmfTime timeline;
@@ -107,12 +117,15 @@ static void resetMetrics(){
  uint32_t irq=save_and_disable_interrupts();rxPeak=(head-tail)&M;restore_interrupts(irq);
 }
 static void stop(uint8_t s){
+ const bool wasAlong=along.active();
+ if(wasAlong){alongReport=true;along.clear();}
+ alongConfigPos=0;alongSelecting=false;
  if(recorder.active){if(s==0x11&&recordClosing){recorder.finish();printf("RECORD SAVED IN RAM bytes=%u crc=%04x\n",recorder.used,unsigned(recorder.checksum));}else{recorder.invalidate();printf("RECORD ABORT state=%02x\n",unsigned(s));}}
  recordClosing=false;
  if(emtActive){emtActive=false;cleanup=0;gentleCleanup=false;emtReport("fault/stop");}
  if(oled.active){oled.reset();oledDiscard=true;}
  if(playing||live||duplex){
-  cleanup=0;gentleCleanup=s==0x11;
+  cleanup=0;gentleCleanup=s==0x11&&!wasAlong;
   terminateSysex=terminateSysex||liveSysexOpen||(gmInit&&gmPart==1)||(have&&ev.status==0xf0&&pos>0);
   // A failed raw session must not reinterpret its remaining data as commands.
   if(live&&!liveClosing&&s!=0x11)liveDiscard=true;
@@ -156,6 +169,17 @@ static bool allowed(const Smf::Event&e){
  return (e.len==5&&p[0]==0x7e&&p[2]==9&&p[3]==1)
  ||(e.len==7&&p[0]==0x7f&&p[2]==4&&(p[3]==1||p[3]==3));
 }
+static bool alongSend(){
+ const MidiPacket* q=liveQueue.front();if(!q)return false;
+ const MidiPacket e=*q;const uint64_t dispatch=time_us_64();
+ if(packet(e.cin,e.a,e.b,e.c)){
+  alongTiming.observe(e.due,dispatch);liveQueue.pop();alongTurn=false;
+#ifdef MIDI_VISUAL
+  activity.observe(e.a,e.b,e.c);
+#endif
+ }
+ return true;
+}
 static void playback(){
  if(!ready())return;
  if(!pacer.ready(time_us_64()))return;
@@ -195,6 +219,17 @@ static void playback(){
   else if(packet(7,9,1,0xf7)){gmPart=0;gmInit=false;startAt=time_us_64()+100000;}
   return;
  }
+ if(along.active()){
+  if(alongSetup<5){
+   if(time_us_64()<startAt)return;
+   const auto m=along.setup(alongSetup,time_us_64());
+   if(packet(m.cin,m.a,m.b,m.c)){++alongSetup;if(alongSetup==5)startAt=time_us_64()+10000;}
+   return;
+  }
+  // Alternate ready live and backing slots under contention; use otherwise idle slots.
+  if(alongTurn&&alongSend())return;
+  alongTurn=true;
+ }
  if(clockOut&&!clockStarted){
   if(time_us_64()<startAt)return;
   if(packet(0xf,0xfa)){clockStarted=true;startAt=time_us_64()+2000;}
@@ -220,11 +255,12 @@ static void playback(){
  }
  if(!timeline.advance(eventGrid)){stop(0x15);return;}
  uint64_t now=time_us_64();
- if(now<startAt||now-startAt<timeline.us)return;
+ if(now<startAt||now-startAt<timeline.us){if(along.active())alongSend();return;}
  if(ev.status==0xff){
   if(ev.meta==0x51)timeline.tempo=Smf::be(ev.body,3);
   have=false;return;
  }
+ if(along.active()&&!along.backing(ev.status)){++skipped;have=false;return;}
  if(ev.status<0xf0){
   const uint64_t dispatch=time_us_64();
   if(packet(ev.status>>4,ev.status,ev.a,ev.n==2?ev.b:0)){
@@ -253,6 +289,20 @@ static void playback(){
 static void inputReply(const uint8_t* frame,unsigned n){
  for(unsigned i=0;i<n;++i){reply(frame[i]);++inReplyBytes;if(i+1<n)sleep_us(1500);}
  ++inReplies;
+}
+static void alongInput(){
+ if(!along.active()||!playing||!ready())return;
+ const uint64_t now=time_us_64();if(now<alongPollAt)return;alongPollAt=now+2000;
+ uint8_t data[64];uint16_t n=0;const int rc=otg_receive(data,&n);
+ if(rc<0||n%4){fault();return;}
+ // Drain stale input during GM reset/patch setup; performer starts after READY.
+ if(gmInit||alongSetup<5)return;
+ const uint64_t stamp=time_us_64();
+ for(unsigned i=0;i<n;i+=4){
+  MidiPacket m;
+  if(!along.route(data+i,stamp,m)){++alongFiltered;continue;}
+  if(!liveQueue.push(m)){++liveOverflow;stop(0x15);return;}
+ }
 }
 static void inputPoll(){
  if((!monitor&&!duplex)||!ready()||recordClosing)return;
@@ -507,10 +557,29 @@ static void hostByte(uint8_t b){
   else if(b==0x3f)reply(status);
   return;
  }
+ // Config is accepted only after complete CRC-checked upload.
+ if(upload.phase==Upload::Ready&&alongConfigPos){
+  alongConfig[alongConfigPos-1]=b;
+  if(++alongConfigPos!=6)return;
+  alongConfigPos=0;alongSelecting=false;uint16_t crc=0xffff;for(unsigned i=0;i<3;++i)crc=crc16(crc,alongConfig[i]);
+  const bool ok=crc==(uint16_t(alongConfig[3])<<8|alongConfig[4])&&otg_has_input()&&
+   PlayAlong::channelMask(arena,upload.size,alongMask)&&along.configure(alongMask,alongConfig[0],alongConfig[1],alongConfig[2]);
+  if(!ok||!startSmf(upload.size,false)){along.clear();upload.reset();reply(0x15);return;}
+  alongTiming={};alongReport=false;alongTurn=true;alongSetup=0;alongPollAt=0;alongFiltered=0;
+  reply(0x10);return;
+ }
+ if(upload.phase==Upload::Ready&&b==0x85){
+  alongSelecting=true;
+  uint16_t mask=0;const bool ok=PlayAlong::channelMask(arena,upload.size,mask);
+  uint8_t frame[3]={uint8_t(ok?6:0x15),uint8_t(mask),uint8_t(mask>>8)};
+  inputReply(frame,sizeof frame);return;
+ }
+ if(upload.phase==Upload::Ready&&b==0x86){alongConfigPos=1;reply(6);return;}
  if(upload.phase==Upload::Ready&&b==0x73){
   const bool ok=scoreEditor.begin(arena,upload.size);upload.reset();reply(ok?6:0x15);return;
  }
  if(upload.phase==Upload::Idle){
+  if(b==0x84){reply(0x84);return;}
   if(b==0x72){reply(0x72);return;}
   if(b==0x7e){reply(scoreEditor.active()&&smf.validate(arena,scoreEditor.size)?6:0x15);return;}
   if(b==0x7f){reply(scoreEditor.active()&&startSmf(scoreEditor.size,false)?0x10:0x15);return;}
@@ -576,16 +645,16 @@ static void hostByte(uint8_t b){
   if(!startSmf(upload.size,b==0x51)){upload.reset();status=0x15;}
   reply(status);return;
  }
- uint8_t r=upload.byte(b);if(r)reply(r);
+ uint8_t r=upload.byte(b);if(upload.phase==Upload::Idle)alongSelecting=false;if(r)reply(r);
 }
 int main(){
  stdio_init_all();gpio_init(PICO_DEFAULT_LED_PIN);gpio_set_dir(PICO_DEFAULT_LED_PIN,GPIO_OUT);
  sleep_ms(1000);
  #ifdef MIDI_VISUAL
- printf("PICOOTGV v0.5.0-alpha.16 scheduler/clock/gm-record/range/composer baud=%u\n",unsigned(SERIAL_BAUD));
+ printf("PICOOTGV v0.5.0-alpha.17 scheduler/clock/gm-record/range/composer/along baud=%u\n",unsigned(SERIAL_BAUD));
  activity.clear();
 #else
- printf("PICOOTG v0.5.0-alpha.16 scheduler/clock/gm-record/range/composer baud=%u\n",unsigned(SERIAL_BAUD));
+ printf("PICOOTG v0.5.0-alpha.17 scheduler/clock/gm-record/range/composer/along baud=%u\n",unsigned(SERIAL_BAUD));
 #endif
  uart_init(uart1,SERIAL_BAUD);gpio_set_function(4,GPIO_FUNC_UART);gpio_set_function(5,GPIO_FUNC_UART);
  uart_set_format(uart1,8,1,UART_PARITY_NONE);uart_set_hw_flow(uart1,false,false);uart_set_fifo_enabled(uart1,true);
@@ -618,7 +687,7 @@ int main(){
   if(lost){++uartFaults;uint32_t i=save_and_disable_interrupts();tail=head;lost=false;restore_interrupts(i);printf("UART1 RX error/overrun; count=%lu\n",(unsigned long)uartFaults);stop(0x15);}
   for(unsigned i=0;i<32;++i){int b=readHost();if(b<0)break;hostByte(uint8_t(b));}
   now=time_us_64();
-  if((playing||upload.phase!=Upload::Idle)&&now-lastRx>3000000)stop(0x17);
+  if((playing||upload.phase!=Upload::Idle)&&now-lastRx>(alongSelecting&&!alongConfigPos&&!playing?60000000:3000000))stop(0x17);
   if(oled.active&&now-lastRx>3000000){oled.reset();oledDiscard=true;}
   if(oledDiscard&&now-lastRx>10000000)oledDiscard=false;
   if(liveDiscard&&now-lastRx>10000000)liveDiscard=false;
@@ -633,6 +702,7 @@ int main(){
   duplexCloseService();
   if(monitor&&time_us_64()-lastRx>10000000){monitor=false;inputEnd="host timeout";inputReport=true;inputQueue.reset();}
   if(duplex&&time_us_64()-lastRx>3000000)stop(0x17);
+  alongInput();
   inputPoll();
   duplexReplyService();
   if(emtActive&&time_us_64()-lastRx>3000000)endEmt("host timeout");
@@ -646,6 +716,7 @@ int main(){
     printf("INPUT END=%s polls=%lu nak=%lu packets=%lu bytes=%lu faults=%lu replies=%lu replyBytes=%lu\n",inputEnd,(unsigned long)inPolls,(unsigned long)inNaks,(unsigned long)inPackets,(unsigned long)inBytes,(unsigned long)inFaults,(unsigned long)inReplies,(unsigned long)inReplyBytes);
     inputReport=false;
    }
+   if(alongReport){printf("PLAY ALONG live=%llu late10ms=%llu maxUs=%llu filtered=%lu\n",(unsigned long long)alongTiming.samples,(unsigned long long)alongTiming.over10ms,(unsigned long long)alongTiming.maxUs,(unsigned long)alongFiltered);alongReport=false;}
    if(reportPending){
     const uint64_t p95=timing.p95UpperUs();
     printf("STOP %02x samples=%llu late10ms=%llu maxUs=%llu p95UpperUs=%llu usbMaxUs=%llu rxPeak=%u livePeak=%u liveOverflow=%lu bins=%llu,%llu,%llu,%llu,%llu\n",

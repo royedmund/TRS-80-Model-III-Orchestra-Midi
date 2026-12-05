@@ -18,9 +18,9 @@ The primary goal is reliable GM1 playback, visualisation and game audio using a 
 
 Develop native MIDI recording, sequencing, monitoring and editing on Model III, using Standard MIDI Files for musical exchange and playback. Preserve existing Orchestra compatibility without requiring ORC for new workstation projects. The same Pico firmware must retain standalone SMF playback and real-time game audio. See [workstation roadmap](WORKSTATION.md) and [clock checkpoint](Pico2/OTG/CLOCK.md).
 
-## MIDIWORK v0.5 — integrated workstation
+## MIDIWORK v0.6 — integrated workstation
 
-[User guide](MIDIWORK.md): play, GM1 Thru/monitor, record directly to FreHD SD, and create 16-step melody patterns in one CMD. Alpha.16 Visual, 19200, optional graphical note-range playback (G), [Orchestra-inspired native MIDI event editor (O)](ORCHESTRA-MIDI.md), physical validation pending.
+[User guide](MIDIWORK.md): play, GM1 Thru/monitor, record directly to FreHD SD, and create 16-step melody patterns in one CMD. Alpha.17 Visual, 19200, optional graphical note-range playback (G), [Orchestra-inspired native MIDI event editor (O)](ORCHESTRA-MIDI.md), physical validation pending.
 
 ## MiniLab 3 — complete control assignments
 
@@ -205,3 +205,5 @@ See [draft specification](MIDI-NATIVE.md), with offline codec and tests. Alpha.3
 Roland Sound Canvas SC-55 is the required GM1-compatible output reference for all three application profiles. Arturia MiniLab 3 is the reference MIDI input/performance controller, replacing the GAIA SH-01 in the test setup. The alpha.5 LEKATO baseline uses separately powered USB-C and 5-pin DIN MIDI OUT to LEKATO MIDI IN. Direct MiniLab USB enumeration and OLED feedback are verified on alpha.7; alpha.8 adds the experimental EMT-10 performance profile above. GM2 is not required for the general MIDI playback baseline. See [hardware acceptance criteria](MIDI-NATIVE.md#reference-hardware-and-acceptance-criteria).
 
 [Orchestra MIDI Special Composer's Edition](COMPOSER.md): command-driven MIDI-native editing, validation, RAM preview and save, inspired by the 1981/1983 Orchestra manuals.
+
+[Play Along mode](PLAY-ALONG.md): play an external GM1 instrument live alongside MIDI backing tracks using one Pico 2 and external synthesiser.
