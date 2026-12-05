@@ -17,7 +17,8 @@ struct EmtProfile {
  static unsigned range(uint8_t v,unsigned n){return unsigned(v)*n/128;}
  template<class Out> bool panic(Out&o){
   for(uint8_t cc:{uint8_t(64),uint8_t(66),uint8_t(67),uint8_t(123)})if(!o.midi(0xb,0xb0,cc,0))return false;
-  for(auto &p:pedals)p=0;return true;
+  for(auto &p:pedals)p=0;
+  return true;
  }
  template<class Out> bool start(Out&o,bool forward){
   *this=EmtProfile{};thru=forward;
@@ -56,12 +57,13 @@ struct EmtProfile {
    case 86:{uint8_t x=uint8_t(range(v,3));if(x==bright)return true;bright=x;show("BRIGHTNESS",x==0?"MELLOW":x==1?"NEUTRAL":"BRIGHT");return o.variator(uint8_t(9-x));}
    case 87:{uint8_t x=uint8_t(range(v,3));if(x==attack)return true;attack=x;show("ATTACK",x==0?"SLOW":x==1?"NEUTRAL":"FAST");return o.variator(uint8_t(0x19-x));}
    case 89:{uint8_t x=v>=64;if(!x&&bass){show("POLYPHONY","EXIT SPLIT FIRST");return true;}if(x==poly)return true;poly=x;show("POLYPHONY",x?"8 NOTES":"4 NOTES");return o.variator(uint8_t(0x40+x));}
-   case 90:{uint8_t x=v>=64;if(x==touch)return true;touch=x;show("TOUCH CURVE",x?"96 = MF":"64 = MF");return o.variator(uint8_t(0x50+x));}
+   case 90:{uint8_t x=v>=64;if(x==touch)return true;touch=x;show("TOUCH",x?"96 = MF":"64 = MF");return o.variator(uint8_t(0x50+x));}
    case 110:{uint8_t x=v>=64;if(x==bassOct)return true;bassOct=x;show("BASS OCT",x?"DOWN":"NORMAL");return o.variator(uint8_t(0x60+x));}
    case 111:{uint8_t x=uint8_t(range(v,12));if(!bass&&x==voice)return true;return select(o,x);}
    case 116:{uint8_t x=uint8_t(range(v,4));if(x==bass)return true;bass=x;return split(o);}
    case 117:{uint8_t x=uint8_t(range(v,9));if(x==upper)return true;upper=x;return split(o);}
-   case 31:velocity=v;show("VELOCITY",thru?(v<43?"SOFT":v<86?"MEDIUM":"FULL"):"USB THRU ONLY");return true;
+   case 31:velocity=v;if(thru){show("VELOCITY",v<43?"SOFT":v<86?"MEDIUM":"FULL");return true;}
+    {uint8_t x=v>=64;if(x==touch)return true;touch=x;show("TOUCH",x?"96 = MF":"64 = MF");return o.variator(uint8_t(0x50+x));}
    case 14:case 15:case 30:case 64:case 66:case 67:{
     unsigned i=(a==14||a==64)?0:(a==15||a==66)?1:2;
     uint8_t x=v>=64?127:0;

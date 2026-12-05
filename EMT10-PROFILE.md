@@ -22,7 +22,7 @@ Bank A P1..8: Piano 1, Piano 2, Elec Piano 1, Elec Piano 2, Harpsichord, Guitar,
 | Fader1 |14| Sustain CC64 |
 | Fader2 |15| Sostenuto CC66 |
 | Fader3 |30| Soft pedal CC67 |
-| Fader4 |31| Velocity trim in S mode (not volume); C displays USB THRU ONLY |
+| Fader4 |31| Velocity trim in S mode (not volume); touch curve in C mode |
 Pedals are switches at >=64. Encoders 1–8 assume absolute DAW values; verify using MIDICFG. Yamaha SysEx F0 43 73 11 11 nn F7 only documented allowlisted values. No pitch bend/modulation/volume/filter CC to Yamaha. Profile ignores unrelated messages. Main voice changes release pedals/notes; use between phrases. OLED full-screen verified alpha.7 format, latest updates coalesced at 10/s, return to selected voice after 1.5s. Pad RGB sends one update per feedback pass; low latency not yet benchmarked. Mode exclusive with SMF/live/monitor. 60h C start,61h S start,62h close,63h heartbeat; 06 success/15 inactive or reject, three-second watchdog. Host command start requires explicit selected routes 0 display,0 input,1 sound. No unsolicited serial replies. Source tests include fake output mapper.
 
 ## Build
