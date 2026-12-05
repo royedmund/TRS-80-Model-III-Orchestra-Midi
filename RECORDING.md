@@ -7,3 +7,6 @@ Build alpha.13 Visual 19200, import MIDIREC.CMD into LDOS. R starts new take, re
 ## UART protocol (idle, hex)
 6F probe -> 6F; 6B open GM1 recording -> 06/15; 6C heartbeat -> 06 while recording; 69 close drains then cleanup ACK. 6D rewinds finished take and returns LE16 size (zero=no take), BE16 CRC; 6E next 16-byte block padded zero. Paced replies; stop-and-wait; no unsolicited UART. Whole-file CRC detects transfer corruption, retry entire download by 6D; no random seeking. Record buffer is shared, existing file playback and gaming unchanged. 
 LDOS interfaces: @FSPEC 441C, @INIT 4420 (Z success, C new file), @PUT 001B (A byte, DE FCB, Z success), @CLOSE 4428. Verified against LDOS Model III disassembly (https://www.trs-80.com/sub-disassem-dos-ldos-m3-sys02.htm and https://www.trs-80.com/sub-disassem-dos-ldos-m3-lcomm-cmd.htm). No physical LDOS/FreHD test yet; use spare drive/file names. 
+
+## Model III 48 KB memory and byte-mode save
+MIDIREC executable loads 6000h–65A8h inclusive (1449 bytes, including 32-byte FCB, 16-byte serial block and 256-byte disk sector buffer). Whole take lives in Pico shared arena, not Z80 RAM. LDOS @INIT B=1 selects byte mode rather than 256-byte record mode for @PUT. See SYS2/SYS disassembly linked above. Test on a spare writable drive; physical file save not verified yet.

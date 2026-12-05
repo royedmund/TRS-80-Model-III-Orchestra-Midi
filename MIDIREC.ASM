@@ -103,7 +103,7 @@ take_key:
         CALL 441Ch
         LD DE,fcb
         LD HL,sector
-        LD B,0
+        LD B,1
         CALL 4420h
         JP NZ,dos_error
         JP NC,exists
