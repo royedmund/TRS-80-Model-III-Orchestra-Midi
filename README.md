@@ -6,6 +6,10 @@ A MIDI-first workstation for the TRS-80 Model III, evolved from the Orchestra-90
 
 The primary goal is reliable GM1 playback, visualisation and game audio using a single Pico 2 Visual firmware. The MiniLab/EMT-10 profile remains optional. See the [GM1 hardware acceptance plan](GM1-ACCEPTANCE.md) for the LEKATO/GM1 receiver baseline and unchanged MIDIPLAY, MIDITRAK and game client tests. Alpha.9 has passed the automated workflows; physical GM1 acceptance is pending. No promotion to the stable Simple MIDI OUT repository yet.
 
+## Generic bidirectional MIDI — alpha.10
+
+[Duplex checkpoint](DUPLEX.md): simultaneous timestamped MIDI input and host-driven channel output, optional Soft Thru, no proprietary controller dependency. MIDIDUP/CMD is the bench utility. Existing file and game clients unchanged; physical validation pending.
+
 ## Workstation direction
 
 Develop native MIDI recording, sequencing, monitoring and editing on Model III, using Standard MIDI Files for musical exchange and playback. Preserve existing Orchestra compatibility without requiring ORC for new workstation projects. The same Pico firmware must retain standalone SMF playback and real-time game audio. See [workstation roadmap](WORKSTATION.md) and [clock checkpoint](Pico2/OTG/CLOCK.md).

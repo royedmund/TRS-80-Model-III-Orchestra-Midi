@@ -12,6 +12,7 @@
 #include "scheduler.hpp"
 #include "beat_clock.hpp"
 #include "midi_input.hpp"
+#include "duplex.hpp"
 #include "oled_request.hpp"
 #include "emt_profile.hpp"
 #include <cstring>
@@ -29,7 +30,11 @@ static void emtReport(const char* reason){
 static OledRequest oled;
 static bool oledDiscard=false;
 static InputQueue<256> inputQueue;
-static bool monitor=false;
+static bool monitor=false,duplex=false,duplexThru=false;
+static DuplexTx duplexTx;
+static uint8_t duplexFrame[9];static unsigned duplexReplyPos=9;
+static uint64_t duplexReplyAt=0;
+static uint32_t duplexEcho=0,duplexRejected=0,duplexTxCount=0;
 static uint32_t inPolls=0,inNaks=0,inPackets=0,inBytes=0,inFaults=0,inReplies=0,inReplyBytes=0;
 static bool inputReport=false;
 static const char* inputEnd="none";
@@ -95,7 +100,7 @@ static void resetMetrics(){
 static void stop(uint8_t s){
  if(emtActive){emtActive=false;cleanup=0;gentleCleanup=false;emtReport("fault/stop");}
  if(oled.active){oled.reset();oledDiscard=true;}
- if(playing||live){
+ if(playing||live||duplex){
   cleanup=0;gentleCleanup=s==0x11;
   terminateSysex=terminateSysex||liveSysexOpen||(gmInit&&gmPart==1)||(have&&ev.status==0xf0&&pos>0);
   // A failed raw session must not reinterpret its remaining data as commands.
@@ -103,8 +108,9 @@ static void stop(uint8_t s){
  }
  if(clockStarted)clockStopPending=true;
  clockOut=clockStarted=false;
- if(monitor){inputReport=true;if(inFaults==0)inputEnd="session stopped";}
- monitor=false;inputQueue.reset();
+ if(duplex)printf("DUPLEX END state=%02x echo=%lu tx=%lu rejected=%lu inputPeak=%u dropped=%lu filtered=%lu\n",unsigned(s),(unsigned long)duplexEcho,(unsigned long)duplexTxCount,(unsigned long)duplexRejected,inputQueue.peak,(unsigned long)inputQueue.dropped,(unsigned long)inputQueue.filtered);
+ if(monitor||duplex){inputReport=true;if(inFaults==0)inputEnd="session stopped";}
+ monitor=duplex=duplexThru=false;duplexTx.reset();duplexReplyPos=9;inputQueue.reset();
  reportPending=true;
  live=liveClosing=liveSysexOpen=false;liveMidi.reset();liveQueue.clear();
  playing=have=gmInit=false;gmPart=0;pos=0;upload.reset();status=s;
@@ -150,7 +156,7 @@ static void playback(){
   if(packet(0xb,uint8_t(0xb0|cleanup/5),cc[cleanup%5],0))++cleanup;
   return;
  }
- if(live){
+ if(live||duplex){
   if(const MidiPacket* queued=liveQueue.front()){
    const MidiPacket e=*queued;
    const uint64_t dispatch=time_us_64();
@@ -237,7 +243,7 @@ static void inputReply(const uint8_t* frame,unsigned n){
  ++inReplies;
 }
 static void inputPoll(){
- if(!monitor||!ready())return;
+ if((!monitor&&!duplex)||!ready())return;
  const uint64_t now=time_us_64();
  if(now<nextInputPoll)return;
  nextInputPoll=now+2000;
@@ -246,7 +252,11 @@ static void inputPoll(){
  const int r=otg_receive(data,&n);
  if(r<0){++inFaults;inputEnd="USB fault";inputReport=true;fault();return;}
  if(r==0)++inNaks;
- if(r>0){++inPackets;inBytes+=n;inputQueue.ingest(data,n,uint32_t(time_us_64()-inputEpoch));}
+ if(r>0){++inPackets;inBytes+=n;const uint64_t stamp=time_us_64();inputQueue.ingest(data,n,uint32_t(stamp-inputEpoch));
+  if(duplex&&duplexThru&&n%4==0){for(unsigned i=0;i<n;i+=4){const uint8_t*v=data+i;if(!duplexChannel(v))continue;
+   if(!liveQueue.push({v[0],v[1],v[2],uint8_t(v[0]==12||v[0]==13?0:v[3]),stamp})){++liveOverflow;stop(0x15);return;}++duplexEcho;
+  }}
+ }
 }
 static void inputResponse(bool available){
  uint8_t frame[9]={};
@@ -366,8 +376,38 @@ static void emtPoll(){
  }else if(emtLed<16){if(!out.led(emtLed++)){fault();return;}emtNextFeedback=now+20000;}
 }
 
+static void duplexReplyService(){
+ if(duplexReplyPos==9||time_us_64()<duplexReplyAt)return;
+ reply(duplexFrame[duplexReplyPos++]);++inReplyBytes;
+ duplexReplyAt=time_us_64()+1500;
+ if(duplexReplyPos==9)++inReplies;
+}
+static bool openDuplex(bool thru){
+ if(!ready()||!otg_has_input()||!otg_sound_ready()||cleanup<80||terminateSysex||clockStopPending)return false;
+ resetMetrics();inputQueue.reset();duplexTx.reset();duplexReplyPos=9;
+ inPolls=inNaks=inPackets=inBytes=inFaults=inReplies=inReplyBytes=0;
+ duplexEcho=duplexRejected=duplexTxCount=0;inputReport=false;inputEnd="duplex";
+ inputEpoch=nextInputPoll=time_us_64();duplex=true;duplexThru=thru;status=0x10;lastRx=inputEpoch;
+ printf("DUPLEX START thru=%u\n",unsigned(thru));return true;
+}
 static void hostByte(uint8_t b){
  lastRx=time_us_64();++hostBytes;
+ if(duplex){
+  if(duplexReplyPos!=9){++duplexRejected;return;} // stop-and-wait, no interleaved replies
+  if(duplexTx.active){
+   if(duplexTx.byte(b)){
+    const bool valid=duplexTx.valid();
+    if(!valid){++duplexRejected;duplexTx.reset();reply(0x16);return;}
+    const bool queued=liveQueue.push(duplexTx.packet(time_us_64()));duplexTx.reset();
+    if(queued){++duplexTxCount;reply(6);}else{++duplexRejected;reply(0x15);}
+   }return;
+  }
+  if(b==0x67){inputQueue.response(duplexFrame);duplexReplyPos=0;duplexReplyAt=time_us_64();}
+  else if(b==0x68){duplexTx.start();reply(6);}
+  else if(b==0x69||b==0x18){stop(0x11);reply(6);}
+  else reply(0x15);
+  return;
+ }
  if(emtActive){if(b==0x62||b==0x18){reply(endEmt()?6:0x15);}else if(b==0x63){++emtMetrics.beats;reply(6);}else reply(0x15);return;}
  if(oledDiscard)return;
  if(oled.active){if(oled.byte(b))finishOled();return;}
@@ -408,6 +448,10 @@ static void hostByte(uint8_t b){
   return;
  }
  if(upload.phase==Upload::Idle){
+  if(b==0x64){reply(0x64);return;}
+  if(b==0x65||b==0x66){reply(openDuplex(b==0x66)?6:0x15);return;}
+  if(b==0x67||b==0x68){reply(0x15);return;}
+  if(b==0x69){reply(6);return;}
   if(b==0x60||b==0x61){reply(startEmt(b==0x61)?6:0x15);return;}
   if(b==0x62){reply(6);return;}
   if(b==0x63){reply(0x15);return;}
@@ -463,10 +507,10 @@ int main(){
  stdio_init_all();gpio_init(PICO_DEFAULT_LED_PIN);gpio_set_dir(PICO_DEFAULT_LED_PIN,GPIO_OUT);
  sleep_ms(1000);
  #ifdef MIDI_VISUAL
- printf("PICOOTGV v0.5.0-alpha.9 scheduler/clock/input/emt-autosetup baud=%u\n",unsigned(SERIAL_BAUD));
+ printf("PICOOTGV v0.5.0-alpha.10 scheduler/clock/duplex baud=%u\n",unsigned(SERIAL_BAUD));
  activity.clear();
 #else
- printf("PICOOTG v0.5.0-alpha.9 scheduler/clock/input/emt-autosetup baud=%u\n",unsigned(SERIAL_BAUD));
+ printf("PICOOTG v0.5.0-alpha.10 scheduler/clock/duplex baud=%u\n",unsigned(SERIAL_BAUD));
 #endif
  uart_init(uart1,SERIAL_BAUD);gpio_set_function(4,GPIO_FUNC_UART);gpio_set_function(5,GPIO_FUNC_UART);
  uart_set_format(uart1,8,1,UART_PARITY_NONE);uart_set_hw_flow(uart1,false,false);uart_set_fifo_enabled(uart1,true);
@@ -509,13 +553,15 @@ int main(){
   if(liveClosing&&!liveQueue.front()&&!ready())stop(0x11);
   playback();
   if(monitor&&time_us_64()-lastRx>10000000){monitor=false;inputEnd="host timeout";inputReport=true;inputQueue.reset();}
+  if(duplex&&time_us_64()-lastRx>3000000)stop(0x17);
   inputPoll();
+  duplexReplyService();
   if(emtActive&&time_us_64()-lastRx>3000000)endEmt("host timeout");
   emtPoll();
   now=time_us_64();
   // UART0 diagnostic output can block. Defer periodic and stop logs until
   // idle, after note cleanup; never print a long status line during music.
-  if(!playing&&!live&&!liveDiscard&&!monitor&&!emtActive&&upload.phase==Upload::Idle&&(cleanup==80||!ready())&&
+  if(!playing&&!live&&!liveDiscard&&!monitor&&!duplex&&!emtActive&&upload.phase==Upload::Idle&&(cleanup==80||!ready())&&
      (reportPending||inputReport||now-lastReport>=2000000)){
    if(inputReport){
     printf("INPUT END=%s polls=%lu nak=%lu packets=%lu bytes=%lu faults=%lu replies=%lu replyBytes=%lu\n",inputEnd,(unsigned long)inPolls,(unsigned long)inNaks,(unsigned long)inPackets,(unsigned long)inBytes,(unsigned long)inFaults,(unsigned long)inReplies,(unsigned long)inReplyBytes);

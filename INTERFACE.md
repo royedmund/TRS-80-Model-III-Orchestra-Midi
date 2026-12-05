@@ -32,3 +32,6 @@ Build `Build-PicoOTG.ps1 -Target Visual -Baud 19200 -Clean` for file playback, v
 | [Parallel-port prototype](https://github.com/royedmund/TRS-80-Model-III-Pico-MIDI) | [85b30c2](https://github.com/royedmund/TRS-80-Model-III-Pico-MIDI/commit/85b30c2a67196cfe68a58cb9dc6c89d08942137c) | Retired, redirect only |
 
 Host C++ test of the exact committed live MIDI decoder and test source (Git blob hashes verified) passed with g++ -std=c++17 -Wall -Wextra -Werror. Tests cover channel voice, running status, GM2 reset packetization and unsupported SysEx filtering. The whole RP2350 firmware, serial session handling and hardware are not covered by that test. No physical migration testing or firmware cross-build yet. MIDIPLAY.CMD and MIDITRAK.CMD unchanged.
+
+## Generic duplex checkpoint (alpha.10)
+See [DUPLEX.md](DUPLEX.md) for negotiated idle commands 64–69h, buffered capture and explicit Soft Thru. Existing clients unchanged.

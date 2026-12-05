@@ -29,3 +29,6 @@ SC-55 is the primary and required output sound module for playback, games and wo
 
 ## Controller profile prototype
 See [MIDICFG and MiniLab/EMT10 setup](CONTROLLERS.md). Alpha.4 adds read-only USB identification, manual profile selection behind DIN, labelled incoming events and an independent output tone test. Not a hardware configuration writer; Soft Thru still pending. SC-55 remains the universal GM1 output reference.
+
+## MIDIDUP v0.1
+Generic simultaneous USB MIDI input/host output and opt-in Soft Thru checkpoint: [DUPLEX.md](DUPLEX.md). Not yet a recorder or sequencer.
