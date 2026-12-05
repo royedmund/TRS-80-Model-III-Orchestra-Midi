@@ -56,6 +56,8 @@ static uint8_t gmPart=0;
 #ifdef MIDI_VISUAL
 #include "visual.hpp"
 static VisualActivity activity;
+static uint8_t rangeFrame[17];static unsigned rangePos=17;
+static uint64_t rangeAt=0;
 #endif
 #ifndef SERIAL_BAUD
 #define SERIAL_BAUD 19200
@@ -413,8 +415,18 @@ static bool openDuplex(ThruPolicy policy){
  inputEpoch=nextInputPoll=time_us_64();duplex=true;duplexPolicy=policy;status=0x10;lastRx=inputEpoch;
  printf("DUPLEX START policy=%u (0=monitor 1=transparent 2=GM1)\n",unsigned(policy));return true;
 }
+#ifdef MIDI_VISUAL
+static void rangeReplyService(){
+ if(rangePos==17||time_us_64()<rangeAt||!uart_is_writable(uart1))return;
+ // Send at most one byte per scheduler pass, after playback; never sleep.
+ reply(rangeFrame[rangePos++]);rangeAt=time_us_64()+1500;
+}
+#endif
 static void hostByte(uint8_t b){
  lastRx=time_us_64();++hostBytes;
+ #ifdef MIDI_VISUAL
+ if(rangePos!=17)return; // one outstanding fixed-length reply; never interleave
+ #endif
  if(duplexClosePending)return; // host must await terminal close response
  if(duplex){
   if(duplexReplyPos!=9){++duplexRejected;return;} // stop-and-wait, no interleaved replies
@@ -465,6 +477,12 @@ static void hostByte(uint8_t b){
   status=ready()?0x10:0x15;lastRx=time_us_64();return;
  }
 #ifdef MIDI_VISUAL
+ if(b==0x70&&!playing&&upload.phase==Upload::Idle){reply(0x70);return;}
+ if(b==0x71&&(playing||upload.phase==Upload::Idle)){
+  uint8_t bands[16]={};if(playing)activity.ranges(bands);
+  rangeFrame[0]=status;std::memcpy(rangeFrame+1,bands,16);
+  rangePos=0;rangeAt=time_us_64();return;
+ }
  if(b==0x57&&(playing||upload.phase==Upload::Idle)){
   uint8_t frame[32];activity.snapshot(frame);reply(status);
   for(uint8_t v:frame)reply(v);
@@ -542,10 +560,10 @@ int main(){
  stdio_init_all();gpio_init(PICO_DEFAULT_LED_PIN);gpio_set_dir(PICO_DEFAULT_LED_PIN,GPIO_OUT);
  sleep_ms(1000);
  #ifdef MIDI_VISUAL
- printf("PICOOTGV v0.5.0-alpha.13 scheduler/clock/gm-record baud=%u\n",unsigned(SERIAL_BAUD));
+ printf("PICOOTGV v0.5.0-alpha.14 scheduler/clock/gm-record/range baud=%u\n",unsigned(SERIAL_BAUD));
  activity.clear();
 #else
- printf("PICOOTG v0.5.0-alpha.13 scheduler/clock/gm-record baud=%u\n",unsigned(SERIAL_BAUD));
+ printf("PICOOTG v0.5.0-alpha.14 scheduler/clock/gm-record/range baud=%u\n",unsigned(SERIAL_BAUD));
 #endif
  uart_init(uart1,SERIAL_BAUD);gpio_set_function(4,GPIO_FUNC_UART);gpio_set_function(5,GPIO_FUNC_UART);
  uart_set_format(uart1,8,1,UART_PARITY_NONE);uart_set_hw_flow(uart1,false,false);uart_set_fifo_enabled(uart1,true);
@@ -587,6 +605,9 @@ int main(){
   // Closing an empty live session must also work without a mounted device.
   if(liveClosing&&!liveQueue.front()&&!ready())stop(0x11);
   playback();
+#ifdef MIDI_VISUAL
+  rangeReplyService();
+#endif
   duplexCloseService();
   if(monitor&&time_us_64()-lastRx>10000000){monitor=false;inputEnd="host timeout";inputReport=true;inputQueue.reset();}
   if(duplex&&time_us_64()-lastRx>3000000)stop(0x17);

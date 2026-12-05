@@ -18,9 +18,9 @@ The primary goal is reliable GM1 playback, visualisation and game audio using a 
 
 Develop native MIDI recording, sequencing, monitoring and editing on Model III, using Standard MIDI Files for musical exchange and playback. Preserve existing Orchestra compatibility without requiring ORC for new workstation projects. The same Pico firmware must retain standalone SMF playback and real-time game audio. See [workstation roadmap](WORKSTATION.md) and [clock checkpoint](Pico2/OTG/CLOCK.md).
 
-## MIDIWORK v0.2 — integrated workstation
+## MIDIWORK v0.3 — integrated workstation
 
-[User guide](MIDIWORK.md): play, GM1 Thru/monitor, record directly to FreHD SD, and create 16-step melody patterns in one CMD. Alpha.13 Visual, 19200, physical validation pending.
+[User guide](MIDIWORK.md): play, GM1 Thru/monitor, record directly to FreHD SD, and create 16-step melody patterns in one CMD. Alpha.14 Visual, 19200, optional graphical note-range playback (G), physical validation pending.
 
 ## MiniLab 3 — complete control assignments
 

@@ -38,3 +38,5 @@ First GM1 recorder with SMF0 direct save to FreHD FAT SD: [RECORDING.md](RECORDI
 
 ## Current integrated client
 [MIDIWORK v0.2](MIDIWORK.md) supersedes the separate player, duplex and recorder front ends for development. First 16-step melody editor included. Standalone diagnostics retained for isolation; no stable repo migration yet.
+
+MIDIWORK v0.3 adds optional note-range graphics using alpha.14 Visual; standard playback remains available. See [user guide](MIDIWORK.md).

@@ -10,4 +10,12 @@ int main(){
  a.observe(0xb0,123,0);a.snapshot(f);assert(f[0]==0&&f[1]==255);
  a.observe(0x9f,127,127);a.snapshot(f);assert(f[30]==127&&f[31]==127);
  a.clear();a.snapshot(f);assert(f[30]==0&&f[31]==255);
+ uint8_t bands[16];a.ranges(bands);for(auto v:bands)assert(v==0);
+ a.observe(0x90,0,1);a.observe(0x91,60,90);a.observe(0x92,63,110);a.observe(0x82,63,0);
+ a.observe(0x93,64,80);a.observe(0x99,127,127);a.observe(0x9f,127,99);
+ a.snapshot(f);a.ranges(bands);assert(bands[0]==1&&bands[7]==110&&bands[8]==80&&bands[15]==99);
+ a.ranges(bands);assert(bands[7]==90&&bands[15]==99);
+ a.observe(0x81,60,0);a.observe(0x93,64,0);a.observe(0xbf,123,0);
+ a.ranges(bands);assert(bands[7]==0&&bands[8]==0&&bands[15]==0);
+ a.clear();a.ranges(bands);for(auto v:bands)assert(v==0);
 }

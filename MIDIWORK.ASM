@@ -1,4 +1,4 @@
-; MIDIWORK v0.2 integrated workstation, Model III / LDOS / FreHD.
+; MIDIWORK v0.3 integrated workstation, Model III / LDOS / FreHD.
 ; Player imported from our MIT Simple-Midi-Out MIDIPLAY at 5a81d46c.
 ; Duplex and recording from same repository checkpoint a579916.
 ORG 6000h
@@ -20,6 +20,8 @@ work_key:
  JP Z,work_exit
  CP 80
  JP Z,work_play
+ CP 71
+ JP Z,work_graph
  CP 77
  JP Z,work_monitor
  CP 82
@@ -28,6 +30,13 @@ work_key:
  JP Z,work_edit
  JP work_key
 work_play:
+ XOR A
+ LD (graph_mode),A
+ CALL work_release
+ JP pl_start
+work_graph:
+ LD A,1
+ LD (graph_mode),A
  CALL work_release
  JP pl_start
 work_monitor:
@@ -60,7 +69,7 @@ work_exit:
  LD SP,(worksp)
  JP 402Dh
 worksp: DW 0
-work_banner: DB 84,82,83,45,56,48,32,90,56,48,32,77,73,68,73,32,87,79,82,75,83,84,65,84,73,79,78,32,86,48,46,50,13,13,80,32,32,80,76,65,89,32,77,73,68,73,32,70,82,79,77,32,70,82,69,72,68,32,83,68,13,77,32,32,77,73,68,73,32,77,79,78,73,84,79,82,32,47,32,71,77,49,32,84,72,82,85,13,82,32,32,82,69,67,79,82,68,32,71,77,49,32,84,79,32,70,82,69,72,68,32,83,68,13,69,32,32,83,84,69,80,32,77,69,76,79,68,89,32,69,68,73,84,79,82,13,81,32,32,69,88,73,84,32,84,79,32,76,68,79,83,13,13,49,57,50,48,48,32,66,65,85,68,32,45,32,80,73,67,79,32,50,32,65,76,80,72,65,46,49,51,13,0
+work_banner: DB 84,82,83,45,56,48,32,90,56,48,32,77,73,68,73,32,87,79,82,75,83,84,65,84,73,79,78,32,86,48,46,51,13,13,80,32,32,80,76,65,89,32,77,73,68,73,32,70,82,79,77,32,70,82,69,72,68,32,83,68,13,71,32,32,71,82,65,80,72,73,67,65,76,32,78,79,84,69,45,82,65,78,71,69,32,80,76,65,89,69,82,13,77,32,32,77,73,68,73,32,77,79,78,73,84,79,82,32,47,32,71,77,49,32,84,72,82,85,13,82,32,32,82,69,67,79,82,68,32,71,77,49,32,84,79,32,70,82,69,72,68,32,83,68,13,69,32,32,83,84,69,80,32,77,69,76,79,68,89,32,69,68,73,84,79,82,13,81,32,32,69,88,73,84,32,84,79,32,76,68,79,83,13,13,49,57,50,48,48,32,66,65,85,68,32,45,32,80,73,67,79,32,50,32,65,76,80,72,65,46,49,52,13,0
 
 ; ===== Integrated player =====
 PL_START: 
@@ -115,6 +124,15 @@ POP AF
 OUT (0E9H),A
 LD A,06FH
 OUT (0EAH),A
+LD A,(graph_mode)
+OR A
+JP Z,graph_probe_done
+LD A,70h
+CALL PL_SEND
+CALL PL_RECV
+CP 70h
+JP NZ,PL_PROTOCOL_ERROR
+graph_probe_done:
 LD HL,(PL_M_FILESIZE+2)
 LD A,H
 OR A
@@ -278,13 +296,26 @@ CP 010H
 JP NZ,PL_PROTOCOL_ERROR
 LD A,1
 LD (PL_NATIVE_PLAYING),A
+LD A,(graph_mode)
+OR A
+JP Z,graph_plain_start
+CALL graph_init
+JP PL_PLAY_POLL
+graph_plain_start:
 LD HL,PL_PLAYING_MSG
 CALL PL_PRINT
 PL_PLAY_POLL: 
 CALL PL_CHECKBREAK
+LD A,(graph_mode)
+OR A
+JP Z,graph_plain_poll
+CALL graph_poll
+JP graph_poll_done
+graph_plain_poll:
 LD A,03FH
 CALL PL_SEND
 CALL PL_RECV
+graph_poll_done:
 CP 010H
 JP NZ,PL_PLAY_DONE
 LD A,(04288H)
@@ -302,6 +333,9 @@ OR E
 JP NZ,PL_POLL_DELAY
 JP PL_PLAY_POLL
 PL_PLAY_DONE: 
+PUSH AF
+CALL graph_leave
+POP AF
 LD B,A
 XOR A
 LD (PL_NATIVE_PLAYING),A
@@ -463,6 +497,7 @@ RET
 PL_FINISH: 
 LD SP,(PL_SAVEDSP)
 PUSH HL
+CALL graph_leave
 LD A,1
 LD (PL_CLOSING),A
 LD A,(PL_NATIVE_PLAYING)
@@ -2044,3 +2079,132 @@ work_return_key:
  JP Z,work_return_key
  JP work_menu
 work_return_msg: DB 13,80,82,69,83,83,32,65,78,89,32,75,69,89,32,70,79,82,32,87,79,82,75,83,84,65,84,73,79,78,32,77,69,78,85,13,0
+
+; ===== Optional graphical note-range playback (direct Model III VRAM) =====
+; One status + 16 velocity bytes; finish reading before checking keyboard.
+; Eight rows, sixteen groups of eight MIDI pitches, three cells wide.
+graph_init:
+ LD A,1
+ LD (graph_screen),A
+ LD A,31
+ CALL 0033h
+ LD HL,graph_title
+ CALL PL_PRINT
+ LD HL,PL_SD_FILE
+ CALL PL_PRINT
+ LD A,13
+ CALL 0033h
+ LD HL,graph_heights
+ LD B,16
+ XOR A
+graph_reset:
+ LD (HL),A
+ INC HL
+ DJNZ graph_reset
+ LD HL,3F00h
+ LD DE,graph_footer
+ LD B,64
+graph_label_copy:
+ LD A,(DE)
+ LD (HL),A
+ INC DE
+ INC HL
+ DJNZ graph_label_copy
+ LD HL,3F80h
+ LD DE,graph_help
+ LD B,64
+graph_help_copy:
+ LD A,(DE)
+ LD (HL),A
+ INC DE
+ INC HL
+ DJNZ graph_help_copy
+ RET
+graph_poll:
+ LD A,71h
+ CALL PL_SEND
+ CALL PL_RECV
+ LD (graph_status),A
+ LD HL,graph_levels
+ LD B,16
+graph_recv:
+ CALL PL_RECV
+ LD (HL),A
+ INC HL
+ DJNZ graph_recv
+ LD A,(graph_status)
+ CP 10h
+ RET NZ
+ ; velocity -> height 0..8, decay by one row per refresh
+ LD HL,graph_levels
+ LD DE,graph_heights
+ LD B,16
+graph_decay:
+ LD A,(HL)
+ CP 128
+ JP C,graph_level_ok
+ XOR A
+graph_level_ok:
+ ADD A,15
+ SRL A
+ SRL A
+ SRL A
+ SRL A
+ LD C,A
+ LD A,(DE)
+ CP C
+ JP C,graph_rise
+ JP Z,graph_store
+ DEC A
+ JP graph_store
+graph_rise:
+ LD A,C
+graph_store:
+ LD (DE),A
+ INC HL
+ INC DE
+ DJNZ graph_decay
+ ; Draw 512 VRAM bytes; no ROM printing or disk traffic per frame.
+ LD HL,3D00h
+ LD C,8
+graph_row:
+ LD DE,graph_heights
+ LD B,16
+graph_col:
+ LD A,(DE)
+ CP C
+ LD A,32
+ JP C,graph_cell
+ LD A,0BFh
+graph_cell:
+ LD (HL),A
+ INC HL
+ LD (HL),A
+ INC HL
+ LD (HL),A
+ INC HL
+ LD (HL),32
+ INC HL
+ INC DE
+ DJNZ graph_col
+ DEC C
+ JP NZ,graph_row
+ LD A,(graph_status)
+ RET
+graph_leave:
+ LD A,(graph_screen)
+ OR A
+ RET Z
+ XOR A
+ LD (graph_screen),A
+ LD A,31
+ CALL 0033h
+ RET
+graph_mode: DB 0
+graph_screen: DB 0
+graph_status: DB 0
+graph_levels: DB 0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0
+graph_heights: DB 0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0
+graph_title: DB 77,73,68,73,87,79,82,75,32,86,48,46,51,32,45,32,78,79,84,69,32,82,65,78,71,69,32,65,67,84,73,86,73,84,89,13,0
+graph_footer: DB 48,32,32,32,56,32,32,32,49,54,32,32,50,52,32,32,51,50,32,32,52,48,32,32,52,56,32,32,53,54,32,32,54,52,32,32,55,50,32,32,56,48,32,32,56,56,32,32,57,54,32,32,49,48,52,32,49,49,50,32,49,50,48,32
+graph_help: DB 76,79,87,32,60,45,45,45,45,32,77,73,68,73,32,78,79,84,69,32,78,85,77,66,69,82,32,45,45,45,45,62,32,72,73,71,72,32,32,32,67,76,69,65,82,61,76,73,83,84,32,66,82,69,65,75,61,77,69,78,85,32,32,32
