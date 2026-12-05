@@ -10,6 +10,108 @@ Develop native MIDI recording, sequencing, monitoring and editing on Model III, 
 
 Build: `python build_workstation.py`; import MIDIWORK.CMD as MIDIWORK/CMD into LDOS. 19200 baud, use alpha.2 Visual firmware and wait for ready LED. C probes 59h, uploads a short CRC-protected embedded SMF and plays with 51h (120 then 150 BPM, long rest, FA/F8/FC). K opens legacy live mode and auditions a C major octave with A S D F G H J K. Q/BREAK exits; wait for ready LED before running again. This is a monophonic keyboard audition, not recording, held-note polyphony or a full workstation editor. MIDI IN and external clock following are pending. File upload errors require waiting for timeout; no automatic retry in this diagnostic. No physical testing yet.
 
+## MiniLab 3 — complete control assignments
+
+### Yamaha EMT-10 performance profile (v0.5.0-alpha.8)
+
+The Arturia MiniLab 3 acts as a dedicated control surface for the Yamaha EMT-10, with native voice selection, Voice Variator controls, pedal switches, RGB instrument pads and automatic OLED feedback. The Pico 2 translates the MiniLab's DAW-mode messages locally; the TRS-80 starts and supervises the performance session using EMTPLAY/CMD. This is a host-managed preset, not a permanently stored Arturia MCC User preset.
+
+**Hardware checkpoint:** direct USB enumeration and custom OLED text from the TRS-80 were physically confirmed with alpha.7 (commit [b51656b](https://github.com/royedmund/TRS-80-Model-III-Workstation-Midi/commit/b51656bed58e4aab32c0d8d27143a244107fbc4a)). The complete alpha.8 performance profile, input routing, DIN Thru sound output, control assignments and RGB feedback remain experimental and require physical validation.
+
+```mermaid
+flowchart TD
+    A["TRS-80 Model III: EMTPLAY/CMD"] <-->|"RS-232 / MAX3232, 19200 baud"| B["Pico 2: EMT-10 profile"]
+    C["MiniLab 3: keys, knobs, faders, pads"] -->|"USB MIDI IN cable 0"| B
+    B -->|"USB MIDI OUT cable 0: OLED / RGB"| C
+    B -->|"USB MIDI OUT cable 1: candidate DIN Thru"| D["MiniLab 3 DIN OUT"]
+    D --> E["Yamaha EMT-10 MIDI IN"]
+```
+
+### Main encoder and eight rotary knobs
+
+| Control | Incoming DAW CC (decimal) | Assigned function | OLED feedback |
+|---|---:|---|---|
+| Main encoder | 28 | Browse the 12 main voices, relative offset-binary | SELECT / voice name |
+| Main encoder press | 118 | Confirm selected voice | EMT-10 / voice name |
+| Knob 1 | 86 | Brightness | MELLOW / NEUTRAL / BRIGHT |
+| Knob 2 | 87 | Attack speed | SLOW / NEUTRAL / FAST |
+| Knob 3 | 89 | Polyphony (4 or 8 notes; 4-note mode blocked during split) | POLYPHONY / 4 NOTES or 8 NOTES |
+| Knob 4 | 90 | Touch response | TOUCH / 64 = MF or 96 = MF |
+| Knob 5 | 110 | Bass octave | BASS OCT / NORMAL or DOWN |
+| Knob 6 | 111 | Select any of the 12 main voices | EMT-10 / voice name |
+| Knob 7 | 116 | Bass split selection | OFF / UPRIGHT / ELEC / SLAP bass |
+| Knob 8 | 117 | Upper split voice (normal upper voice if split disabled) | Selected voice name |
+
+Knobs 1–8 assume absolute DAW CC values (0–127). Verify the actual controller messages with MIDICFG before performance testing. The brightness, attack, polyphony, touch and bass octave controls use Yamaha-specific Voice Variator SysEx rather than generic GM controller messages.
+
+### Four sliders
+
+| Slider | Incoming DAW CC | Assigned function | Yamaha output / OLED |
+|---|---:|---|---|
+| 1 | 14 | Sustain | CC64 / ON or OFF |
+| 2 | 15 | Sostenuto | CC66 / ON or OFF |
+| 3 | 30 | Soft pedal | CC67 / ON or OFF |
+| 4 | 31 | Performance sensitivity | S mode: velocity scaling; C mode: touch curve |
+
+The three pedal sliders switch ON at values 64–127 and OFF at 0–63. Slider 4 is not a volume control. Adjust volume using the EMT-10 front panel. Standard MIDI volume, expression, pitch bend and filter controls are deliberately not forwarded by this profile.
+
+### RGB instrument pads — Banks A and B
+
+Use the unshifted DAW pad banks. Pads transmit channel 10 notes 36–51, interpreted by the Pico as instrument shortcuts instead of percussion. Program Change numbers below are zero-based MIDI wire values, sent on channel 1.
+
+| Pad | Bank A — main voices | PC | Bank B — bass and splits | PC |
+|---|---|---:|---|---:|
+| 1 | Piano 1 | 0 | Choir | 8 |
+| 2 | Piano 2 | 1 | Upright Bass | 9 |
+| 3 | Elec Piano 1 | 2 | Elec Bass | 10 |
+| 4 | Elec Piano 2 | 3 | Slap Bass | 11 |
+| 5 | Harpsichord | 4 | Piano + Upright Bass | 48 |
+| 6 | Guitar | 5 | Strings + Elec Bass | 70 |
+| 7 | Strings | 6 | Choir + Slap Bass | 88 |
+| 8 | Brass | 7 | Panic / All Notes Off | CC123 + pedal releases |
+
+**Pad colour scheme:** selected voice green; piano/keyboard and guitar voices blue; strings, brass and choir purple; bass amber; splits cyan; panic red. Pad release does not select a voice again. RGB updates and pad bank assignments are implemented but not yet physically verified.
+
+### Automatic OLED feedback
+
+The display normally shows the selected instrument. Moving a mapped control shows its function and commanded value temporarily, then returns to the selected voice after approximately 1.5 seconds. Updates are coalesced to a maximum of ten display refreshes per second. Example screens:
+
+| Normal display | Parameter display | Pedal display |
+|---|---|---|
+| EMT-10 / PIANO 1 | BRIGHTNESS / MELLOW | SUSTAIN / ON |
+| EMT-10 / STRINGS | ATTACK / FAST | SOFT PEDAL / OFF |
+| EMT-10 / BRASS | POLYPHONY / 8 NOTES | SOSTENUTO / ON |
+
+The OLED shows the profile's commanded state, not readback from the Yamaha.
+
+### Installation and first performance test
+
+Build the alpha.8 Visual Pico firmware at 19200 baud (see the build instructions below). Preserve the hardware-verified alpha.7 UF2. Connect the MiniLab directly to the powered Pico USB host; initially leave the EMT-10 disconnected. Select DAW mode using Shift + Pad 3. Run MIDIOLED separately for each command:
+
+| MIDIOLED command | USB cable | Purpose |
+|---|---:|---|
+| I | 0 | Initialise Arturia DAW connection |
+| T | 0 | Test OLED text |
+| K | 0 | Select keyboard input |
+| D | 1 | Select candidate DIN Thru sound output |
+
+Verify keyboard and pad input with MIDICFG, then press BREAK. Connect the MiniLab DIN OUT to the EMT-10 MIDI IN at low volume. Set the Yamaha to MIDI channel 1 with Program Change and Control Change reception enabled. Test the DIN route using the MIDICFG tone test with no keys held. Do not assume the Windows MIDI port suffix is the USB cable number.
+
+Download [EMTPLAY.CMD](EMTPLAY.CMD) or rebuild with `python build_emtplay.py`, then import and run in LDOS:
+
+```text
+IMPORT2 EMTPLAY.CMD EMTPLAY/CMD
+EMTPLAY
+```
+
+- **C — local DIN / controls only:** use if the keyboard already sounds the Yamaha directly through DIN.
+- **S — USB Soft Thru:** use only when direct keyboard DIN routing is inactive, to avoid doubled notes. Enables velocity scaling.
+- **BREAK:** close the performance session, release pedals and send All Notes Off. If USB disconnect prevents cleanup, use the Yamaha's local reset/panic or power cycle.
+
+The performance session is exclusive with standalone SMF playback, raw live mode and input monitoring. The MiniLab remains in DAW mode. No GM reset or permanent keyboard configuration writes are required by EMTPLAY.
+
+See [EMT-10 performance profile](EMT10-PROFILE.md) for complete implementation and bench-test details, [OLED development](MINILAB-OLED.md) for the verified SysEx display protocol, and [controller profiles](CONTROLLERS.md) for the earlier monitor-only diagnostic. Sources: [Yamaha EMT-10 manual](https://ru.yamaha.com/files/download/other_assets/2/320652/EMT10E.PDF), [Arturia MiniLab 3 general questions](https://support.arturia.com/hc/en-us/articles/6189475866396-MiniLab-3-General-Questions), [MiniLab 3 Ableton integration research](https://github.com/matttturnbull/minilab3).
+
 ## Legacy Orchestra playback and conversion paths
 
 ```mermaid
@@ -88,4 +190,4 @@ For the experimental input checkpoint, build `python build_midirx.py` and import
 See [draft specification](MIDI-NATIVE.md), with offline codec and tests. Alpha.3 firmware remains unchanged. GM1-compatible output; private SysEx ID release gate applies.
 
 ## Reference MIDI hardware
-Roland Sound Canvas SC-55 is the required GM1-compatible output reference for all three application profiles. Arturia MiniLab 3 is the reference MIDI input/performance controller, replacing the GAIA SH-01 in the test setup. Use separately powered USB-C and 5-pin DIN MIDI OUT to LEKATO MIDI IN. GM2 and proprietary controller protocols are not required. See [hardware acceptance criteria](MIDI-NATIVE.md#reference-hardware-and-acceptance-criteria).
+Roland Sound Canvas SC-55 is the required GM1-compatible output reference for all three application profiles. Arturia MiniLab 3 is the reference MIDI input/performance controller, replacing the GAIA SH-01 in the test setup. The alpha.5 LEKATO baseline uses separately powered USB-C and 5-pin DIN MIDI OUT to LEKATO MIDI IN. Direct MiniLab USB enumeration and OLED feedback are verified on alpha.7; alpha.8 adds the experimental EMT-10 performance profile above. GM2 is not required for the general MIDI playback baseline. See [hardware acceptance criteria](MIDI-NATIVE.md#reference-hardware-and-acceptance-criteria).
