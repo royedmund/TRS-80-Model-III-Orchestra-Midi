@@ -6,9 +6,9 @@ A MIDI-first workstation for the TRS-80 Model III, evolved from the Orchestra-90
 
 The primary goal is reliable GM1 playback, visualisation and game audio using a single Pico 2 Visual firmware. The MiniLab/EMT-10 profile remains optional. See the [GM1 hardware acceptance plan](GM1-ACCEPTANCE.md) for the LEKATO/GM1 receiver baseline and unchanged MIDIPLAY, MIDITRAK and game client tests. Alpha.9 has passed the automated workflows; physical GM1 acceptance is pending. No promotion to the stable Simple MIDI OUT repository yet.
 
-## Generic bidirectional MIDI — alpha.11
+## Generic bidirectional MIDI — alpha.12
 
-[Duplex checkpoint](DUPLEX.md): simultaneous timestamped MIDI input and host-driven channel output, optional Soft Thru, no proprietary controller dependency. MIDIDUP/CMD is the bench utility. Alpha.10 initial test tone and Soft Thru worked once, repeat run failed; alpha.11 defers close ACK until cleanup and reports explicit open rejection causes. Existing file and game clients unchanged; repeat-session fix requires hardware validation.
+[Duplex checkpoint](DUPLEX.md): simultaneous timestamped MIDI input and host-driven channel output, optional Soft Thru, no proprietary controller dependency. MIDIDUP/CMD is the bench utility. Alpha.10 initial test tone and Soft Thru worked once, repeat run failed; alpha.11 defers close ACK until cleanup and reports explicit open rejection causes. Alpha.11 restart fix physically reported working. Alpha.12 adds MIDIDUP v0.2 G (GM1 bank-safe Thru) alongside T (transparent), preserving original capture. Existing file and game clients unchanged; new bank policy requires physical validation.
 
 ## Workstation direction
 

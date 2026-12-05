@@ -30,7 +30,8 @@ static void emtReport(const char* reason){
 static OledRequest oled;
 static bool oledDiscard=false;
 static InputQueue<256> inputQueue;
-static bool monitor=false,duplex=false,duplexThru=false;
+static bool monitor=false,duplex=false;
+static ThruPolicy duplexPolicy=ThruPolicy::Off;
 static bool duplexClosePending=false;
 static DuplexTx duplexTx;
 static uint8_t duplexFrame[9];static unsigned duplexReplyPos=9;
@@ -111,7 +112,7 @@ static void stop(uint8_t s){
  clockOut=clockStarted=false;
  if(duplex)printf("DUPLEX END state=%02x echo=%lu tx=%lu rejected=%lu inputPeak=%u dropped=%lu filtered=%lu\n",unsigned(s),(unsigned long)duplexEcho,(unsigned long)duplexTxCount,(unsigned long)duplexRejected,inputQueue.peak,(unsigned long)inputQueue.dropped,(unsigned long)inputQueue.filtered);
  if(monitor||duplex){inputReport=true;if(inFaults==0)inputEnd="session stopped";}
- monitor=duplex=duplexThru=false;duplexTx.reset();duplexReplyPos=9;inputQueue.reset();
+ monitor=duplex=false;duplexPolicy=ThruPolicy::Off;duplexTx.reset();duplexReplyPos=9;inputQueue.reset();
  reportPending=true;
  live=liveClosing=liveSysexOpen=false;liveMidi.reset();liveQueue.clear();
  playing=have=gmInit=false;gmPart=0;pos=0;upload.reset();status=s;
@@ -254,8 +255,10 @@ static void inputPoll(){
  if(r<0){++inFaults;inputEnd="USB fault";inputReport=true;fault();return;}
  if(r==0)++inNaks;
  if(r>0){++inPackets;inBytes+=n;const uint64_t stamp=time_us_64();inputQueue.ingest(data,n,uint32_t(stamp-inputEpoch));
-  if(duplex&&duplexThru&&n%4==0){for(unsigned i=0;i<n;i+=4){const uint8_t*v=data+i;if(!duplexChannel(v))continue;
-   if(!liveQueue.push({v[0],v[1],v[2],uint8_t(v[0]==12||v[0]==13?0:v[3]),stamp})){++liveOverflow;stop(0x15);return;}++duplexEcho;
+  if(duplex&&duplexPolicy!=ThruPolicy::Off&&n%4==0){for(unsigned i=0;i<n;i+=4){
+   MidiPacket out[3];unsigned count=thruPackets(duplexPolicy,data+i,stamp,out);
+   if(!count)continue;
+   if(!queueThru(liveQueue,out,count)){++liveOverflow;stop(0x15);return;}++duplexEcho;
   }}
  }
 }
@@ -392,7 +395,7 @@ static void duplexCloseService(){
  reply(ok?6:0x15);
  printf("DUPLEX CLOSE %s cleanup=%u state=%02x\n",ok?"ACK":"FAIL",cleanup,unsigned(status));
 }
-static bool openDuplex(bool thru){
+static bool openDuplex(ThruPolicy policy){
  if(!ready()||!otg_has_input()||!otg_sound_ready()||cleanup<80||terminateSysex||clockStopPending){
   printf("DUPLEX OPEN REJECT ready=%u in=%u out=%u cleanup=%u sysex=%u clock=%u state=%02x\n",
     unsigned(ready()),unsigned(otg_has_input()),unsigned(otg_sound_ready()),cleanup,unsigned(terminateSysex),unsigned(clockStopPending),unsigned(status));
@@ -401,8 +404,8 @@ static bool openDuplex(bool thru){
  resetMetrics();inputQueue.reset();duplexTx.reset();duplexReplyPos=9;
  inPolls=inNaks=inPackets=inBytes=inFaults=inReplies=inReplyBytes=0;
  duplexEcho=duplexRejected=duplexTxCount=0;inputReport=false;inputEnd="duplex";
- inputEpoch=nextInputPoll=time_us_64();duplex=true;duplexThru=thru;status=0x10;lastRx=inputEpoch;
- printf("DUPLEX START thru=%u\n",unsigned(thru));return true;
+ inputEpoch=nextInputPoll=time_us_64();duplex=true;duplexPolicy=policy;status=0x10;lastRx=inputEpoch;
+ printf("DUPLEX START policy=%u (0=monitor 1=transparent 2=GM1)\n",unsigned(policy));return true;
 }
 static void hostByte(uint8_t b){
  lastRx=time_us_64();++hostBytes;
@@ -464,7 +467,7 @@ static void hostByte(uint8_t b){
  }
  if(upload.phase==Upload::Idle){
   if(b==0x64){reply(0x64);return;}
-  if(b==0x65||b==0x66){reply(openDuplex(b==0x66)?6:0x15);return;}
+  if(b==0x65||b==0x66||b==0x6a){reply(openDuplex(b==0x65?ThruPolicy::Off:b==0x66?ThruPolicy::Transparent:ThruPolicy::GM1)?6:0x15);return;}
   if(b==0x67||b==0x68){reply(0x15);return;}
   if(b==0x69){reply(6);return;}
   if(b==0x60||b==0x61){reply(startEmt(b==0x61)?6:0x15);return;}
@@ -522,10 +525,10 @@ int main(){
  stdio_init_all();gpio_init(PICO_DEFAULT_LED_PIN);gpio_set_dir(PICO_DEFAULT_LED_PIN,GPIO_OUT);
  sleep_ms(1000);
  #ifdef MIDI_VISUAL
- printf("PICOOTGV v0.5.0-alpha.11 scheduler/clock/duplex-close baud=%u\n",unsigned(SERIAL_BAUD));
+ printf("PICOOTGV v0.5.0-alpha.12 scheduler/clock/gm-thru baud=%u\n",unsigned(SERIAL_BAUD));
  activity.clear();
 #else
- printf("PICOOTG v0.5.0-alpha.11 scheduler/clock/duplex-close baud=%u\n",unsigned(SERIAL_BAUD));
+ printf("PICOOTG v0.5.0-alpha.12 scheduler/clock/gm-thru baud=%u\n",unsigned(SERIAL_BAUD));
 #endif
  uart_init(uart1,SERIAL_BAUD);gpio_set_function(4,GPIO_FUNC_UART);gpio_set_function(5,GPIO_FUNC_UART);
  uart_set_format(uart1,8,1,UART_PARITY_NONE);uart_set_hw_flow(uart1,false,false);uart_set_fifo_enabled(uart1,true);

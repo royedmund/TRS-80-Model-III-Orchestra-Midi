@@ -13,4 +13,22 @@ int main(){
  InputQueue<2> in;in.ingest(p,4,100);in.ingest(p,4,200);in.ingest(p,4,300);
  uint8_t frame[9];in.response(frame);assert(frame[0]==2);in.response(frame);assert(frame[0]==1&&frame[1]==100&&frame[6]==0x99);
  in.response(frame);assert(frame[0]==1&&frame[1]==200);in.response(frame);assert(frame[0]==0);
+ MidiPacket out[3];uint8_t bank[]={11,0xb3,0,87},lsb[]={11,0xb3,32,64},pc[]={12,0xc3,7,0};
+ assert(thruPackets(ThruPolicy::Off,bank,123,out)==0);
+ assert(thruPackets(ThruPolicy::Transparent,bank,123,out)==1&&out[0].c==87);
+ assert(thruPackets(ThruPolicy::GM1,bank,123,out)==1&&out[0].c==0&&bank[3]==87);
+ assert(thruPackets(ThruPolicy::GM1,lsb,123,out)==1&&out[0].c==0&&lsb[3]==64);
+ assert(thruPackets(ThruPolicy::GM1,pc,123,out)==3);
+ assert(out[0].a==0xb3&&out[0].b==0&&out[0].c==0);
+ assert(out[1].a==0xb3&&out[1].b==32&&out[1].c==0);
+ assert(out[2].a==0xc3&&out[2].b==7&&out[2].due==123);
+ PacketQueue<3> routed;assert(routed.push(m));assert(!queueThru(routed,out,3)&&routed.used==1);
+ routed.clear();assert(queueThru(routed,out,3)&&routed.used==3);
+ assert(thruPackets(ThruPolicy::Transparent,pc,123,out)==1&&out[0].a==0xc3);
+ assert(thruPackets(ThruPolicy::GM1,p,123,out)==1&&out[0].a==0x99&&out[0].b==36&&out[0].c==100);
+ uint8_t pedal[]={11,0xb0,64,127},bend[]={14,0xe0,1,96};
+ assert(thruPackets(ThruPolicy::GM1,pedal,123,out)==1&&out[0].c==127);
+ assert(thruPackets(ThruPolicy::GM1,bend,123,out)==1&&out[0].b==1&&out[0].c==96);
+ assert(thruPackets(ThruPolicy::GM1,sx,123,out)==0);
+ in.ingest(bank,4,200);in.response(frame);assert(frame[8]==87);
 }
